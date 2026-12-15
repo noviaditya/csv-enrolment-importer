@@ -1,0 +1,13 @@
+{
+  "source_path": "/home/noviaditya/Projects/moodle-coding-challenge/enrolment-sync/docs/04-test-and-delivery-plan.md",
+  "type": "DOC",
+  "confidence": "medium",
+  "manifest_override": false,
+  "title": "Test Strategy, Fixtures, Delivery Plan (draft v0.1)",
+  "summary": "Test pyramid, prioritised named behaviour tests, fixtures, planned commit sequence, and GSD phase mapping for the enrolment sync project.",
+  "scope": ["PHPUnit", "Vitest", "React Testing Library", "MSW", "Playwright", "PostgreSQL", "Docker compose", "CSV import", "dry-run CLI", "HTTP API", "apply upsert", "rejects.csv", "MCP server", "DST time conversion", "README", "DECISIONS.md", "AI_USAGE.md"],
+  "cross_refs": ["CONVENTIONS.md", "03-decisions-and-questions.md", "DECISIONS.md"],
+  "locked": false,
+  "precedence": null,
+  "notes": "Planning/test-strategy document: no ADR status or Context/Decision/Consequences structure, no user stories or acceptance criteria, no endpoint or schema contract definitions. Contains behaviour expectations (exit codes, reason codes, endpoint status codes) that resemble SPEC content, but they are framed as test cases rather than implementation contracts, so classified as DOC. Confidence medium; the synthesizer should treat the behaviour lists as context, not as locked technical constraints."
+}

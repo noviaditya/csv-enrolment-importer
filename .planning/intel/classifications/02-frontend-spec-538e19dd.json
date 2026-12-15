@@ -1,0 +1,13 @@
+{
+  "source_path": "/home/noviaditya/Projects/moodle-coding-challenge/enrolment-sync/docs/02-frontend-spec.md",
+  "type": "SPEC",
+  "confidence": "medium",
+  "manifest_override": false,
+  "title": "Frontend Spec (draft v0.1): React + TypeScript (Vite)",
+  "summary": "Technical frontend spec for a React/TypeScript (Vite) enrolment CSV import wizard: stack, state machine, components, API error handling, and test plan.",
+  "scope": ["React 18", "TypeScript strict", "Vite", "enrolment CSV import wizard", "upload step", "preview step", "result step", "API client", "Vitest", "React Testing Library", "MSW", "Playwright", "docker compose", "ESLint", "Prettier"],
+  "cross_refs": ["CONVENTIONS.md", "DECISIONS.md"],
+  "locked": false,
+  "precedence": null,
+  "notes": "Draft (v0.1), not an ADR, so locked is false. Mostly implementation contracts (stack, file layout, API status codes 409/410, component tree, test plan) which points to SPEC. It also contains user-flow and UX requirements (wizard steps, banner copy, accessibility) that carry PRD-like signals, but these are secondary. References DECISIONS.md S-01 as an authority for a decision. Also mentions an 'API spec' without a path, so it is not recorded in cross_refs."
+}
