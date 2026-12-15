@@ -73,7 +73,7 @@ Bug found along the way = separate commit with the failing test first. Stage fil
 
 ## 5. Mapping to GSD
 
-This draft can seed GSD: run `/gsd-ingest-docs` over `docs/`, or `/gsd-new-project` using `00-blueprint.md` as the brief. Suggested phases: 1 Foundation (M0), 2 Import core (M1-M3), 3 API+UI (M4-M5), 4 Hardening+docs (M6), 5 MCP (M7, optional). Use `/gsd-discuss-phase` on phase 2 first; that is where D-01..D-10 matter.
+This draft can seed GSD: run `/gsd-ingest-docs` over `docs/`, or `/gsd-new-project`. Suggested phases: 1 Foundation (M0), 2 Import core (M1-M3), 3 API+UI (M4-M5), 4 Hardening+docs (M6), 5 MCP (M7, optional). Use `/gsd-discuss-phase` on phase 2 first; that is where D-01..D-10 matter.
 
 ## 6. Deliverable skeletons
 
