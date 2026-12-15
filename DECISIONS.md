@@ -17,6 +17,18 @@ My decision log: ambiguities in the brief and starter kit, what I chose, and why
 - **D-17 Last name is required.** An empty one is `missing_field` (sample row 10). *Why:* it is required display data; this rejects single-name people and can be relaxed.
 - **D-22 Dry run on a non-empty DB** shows `update`, `unchanged` and DB-based `stale_source` too. On an empty DB every valid row is `create`. *Why:* the preview must show what would really change.
 
+## Testing
+
+- **D-24 Four test layers only:** PHP unit, CLI process tests, Playwright E2E and a 200k-row perf test. *Why:* CLI tests already hit the real database and E2E covers the API and UI together, so separate integration, HTTP and component suites would duplicate coverage.
+
+## Security (CSV upload)
+
+- **D-25 CSV injection:** cells starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` in `rejects.csv`. *Why:* spreadsheets would otherwise run them as formulas.
+- **D-26 Upload type check:** `.csv` extension, server-side MIME (`finfo`) and real content (no binary, header parses) must all pass. *Why:* the file name and client `Content-Type` can be faked.
+- **D-27 Limits:** at most 200,000 data rows (the brief's limit) and a 200 MB file size cap (my choice), refused with a clear 413/422. *Why:* bounds memory and time for an untrusted upload.
+- **D-28 SQL injection and stored XSS:** prepared statements only; JSON/`nosniff` responses, React text rendering and no `dangerouslySetInnerHTML`. *Why:* CSV cells are untrusted and are stored and displayed.
+- **D-29 Path traversal:** uploads are saved as `UPLOAD_DIR/<uuid>.csv`; the client file name is display-only and ids are validated. *Why:* OWASP A01, a client-supplied name must never decide a path.
+
 ## Still to be finalised
 
 Remaining assumptions (dates, DST, name/email normalisation, concurrency, apply) are drafted in `docs/03-decisions-and-questions.md` and will move here after implementation.
