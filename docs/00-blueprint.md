@@ -10,7 +10,7 @@ A student information system (SIS) exports enrolments (who is in which course, i
 
 | Goals | Non-goals |
 |---|---|
-| One import core shared by Web UI, CLI, HTTP API (and optional MCP) | Auth/users/roles for the tool itself |
+| One import core shared by Web UI, CLI, HTTP API and MCP | Auth/users/roles for the tool itself |
 | Preview before write: every row classified create/update/unchanged/skip/conflict with a reason | Visual polish of the UI |
 | Idempotent and concurrency-safe apply | Deleting enrolments absent from a file (see decision D-01) |
 | Handles 200k rows under PHP `memory_limit=128M` | Syncing back to the SIS, scheduling, email notifications |
@@ -51,7 +51,7 @@ Key property: **preview and apply use the same classification code**. Apply re-c
 
 1. **Must:** core, CLI (`import`, `create-schema`, dry-run, json/text), Docker, DB schema, README, DECISIONS, AI_USAGE, tests.
 2. **Must:** Web UI (upload, filtered preview, apply, result, rejects.csv) and the small HTTP API behind it.
-3. **Optional:** MCP server (`preview_import`, `apply_import` with token). Do last, only if time remains.
+3. **Must:** MCP server (`preview_import`, `apply_import` with token), built last once CLI, API and UI work.
 
 ## 7. Success criteria (definition of done)
 
@@ -76,4 +76,4 @@ Key property: **preview and apply use the same classification code**. Apply re-c
 
 ## 9. Milestones (map to small commits, see `04-test-and-delivery-plan.md`)
 
-M0 repo + Docker + schema -> M1 parsing/normalisation/validation -> M2 file analysis + DB diff (CLI dry run) -> M3 apply + idempotency + concurrency -> M4 HTTP API -> M5 Web UI -> M6 docs + perf + hardening -> M7 (optional) MCP.
+M0 repo + Docker + schema -> M1 parsing/normalisation/validation -> M2 file analysis + DB diff (CLI dry run) -> M3 apply + idempotency + concurrency -> M4 HTTP API -> M5 Web UI -> M6 docs + perf + hardening -> M7 MCP.

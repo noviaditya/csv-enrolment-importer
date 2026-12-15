@@ -13,7 +13,7 @@
 ```
 bin/sync                       CLI entry
 public/index.php               HTTP entry
-bin/mcp                        MCP stdio entry (optional)
+bin/mcp                        MCP stdio entry
 src/
   Domain/      Action, Reason (enums), RowResult (with a Problem list), ImportSummary, NormalisedRow
   Csv/         CsvReader (stream, BOM, delimiter, header map), FileError
@@ -25,7 +25,7 @@ src/
   Http/        Router, PreviewController, ImportController, ProblemDetails
   Mcp/         Server, Tools
 migrations/    001_init.sql ...
-tests/         Unit/ Integration/ (real Postgres) Fixtures/
+tests/         Unit/ Cli/ (process tests, real Postgres) Fixtures/   (E2E lives in web/e2e, Playwright)
 ```
 
 Rule: adapters parse input and format output only. All behaviour lives in `ImportService`.
@@ -153,11 +153,11 @@ php bin/sync create-schema
 | `GET /api/imports/{id}` | Past run result | |
 | `GET /api/health` | liveness + DB ping | |
 
-Error body: RFC 7807 `{type,title,status,detail,code}`. Upload limits set via `upload_max_filesize`/`post_max_size` (about 200M) with a clear 413 message. Expired previews cleaned opportunistically (TTL default 1 h), files in `UPLOAD_DIR`.
+Error body: RFC 7807 `{type,title,status,detail,code}`. Upload limits and checks are in section 11. Expired previews cleaned opportunistically (TTL default 1 h), files in `UPLOAD_DIR`.
 
 `rejects.csv` contains validation failures and `conflict` rows (the ones needing human fixing). `duplicate_in_file` and `stale_source` are informational and reachable by preview filters (D-13).
 
-## 8. MCP (optional, stdio)
+## 8. MCP (stdio)
 
 - Hand-rolled JSON-RPC 2.0: `initialize`, `tools/list`, `tools/call`. **stdout is protocol only**; all logging to stderr.
 - `preview_import({file})` -> runs preview, returns summary + first N problem rows + `token`.
@@ -175,3 +175,11 @@ Error body: RFC 7807 `{type,title,status,detail,code}`. Upload limits set via `u
 - Memory: no unbounded arrays except the pass-1 map; batches released each iteration; `gc` not needed. Add `memory_get_peak_usage()` assertion in the perf test, target below 80 MB at 200k rows.
 - Time: aim for below 60 s for preview and apply on a laptop; `unnest()` batch SQL and one transaction.
 - Postgres: unique indexes already cover lookups; `ANALYZE` not required.
+
+## 11. Security (CSV upload)
+
+1. **CSV injection.** Any cell written back out to CSV (`rejects.csv`) that starts with `=`, `+`, `-`, `@`, tab or CR is prefixed with a single quote so spreadsheets read it as text. Stored data is not altered; escaping happens only on CSV output.
+2. **Unrestricted file upload.** Three checks, all must pass, else 422: (a) extension is `.csv` (case-insensitive); (b) MIME type from `finfo` (not the client-sent `Content-Type`) is `text/csv`, `text/plain` or `application/csv`; (c) actual content: no NUL bytes, valid UTF-8 or Windows-1252 (D-09), and the first record parses as the expected header. Uploaded files are never executed or served back, and `UPLOAD_DIR` is outside `public/`.
+3. **Size and row limits.** Max upload size 200 MB (`upload_max_filesize`/`post_max_size`; 413 with a clear message) and max **200,000 data rows**, counted while streaming; a larger file is a file-level error (422, CLI exit 3) naming the limit and nothing is processed.
+4. **SQL injection and stored XSS.** All SQL uses PDO prepared statements with bound parameters (including `unnest()` batches); no string-built SQL, and `PDO::ATTR_EMULATE_PREPARES` off. The API returns JSON only (`Content-Type: application/json`, `X-Content-Type-Options: nosniff`); `rejects.csv` is `text/csv` with `Content-Disposition: attachment`. The UI renders every value through React text nodes; `dangerouslySetInnerHTML` is banned by ESLint. Imported names/emails are stored raw (after normalisation) and escaped on output, never on input.
+5. **Path traversal and file naming (OWASP A01).** The client file name is never used for a path: uploads are stored as `UPLOAD_DIR/<random uuid>.csv` (mode 0600), and the original name is kept only as display text (`basename`, control chars stripped, length capped) in `import_previews.file_name`. Preview ids are validated as UUIDs before any lookup. The CLI `--file` path is the operator's own and is opened as given, but must be a regular readable file (no directories). Before reading a stored upload, `realpath()` must stay inside `UPLOAD_DIR`.
