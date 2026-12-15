@@ -30,6 +30,13 @@ Status: **In DECISIONS.md** = approved and recorded there; **Agreed** = approved
 | D-21 | Preview-to-apply gap. | Apply re-classifies under the lock and reports drift; MCP token binds to the file hash. | Frozen plan | Agreed |
 | D-22 | Dry run against a non-empty database. | Shows `update`, `unchanged` and DB-based `stale_source` as well as `create`. | n/a | In DECISIONS.md |
 | D-23 | A row can fail several checks (e.g. empty field and bad role). Which reason is reported? | Report **all** problems (`problems[]`) in text, API, UI and `rejects.csv`. CLI JSON keeps one object per line with `reason` = first problem in this order: `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start` (`ends_before_start` only when both dates are valid). | Duplicate JSON objects per line; opt-in `json-full` format | Agreed |
+| D-24 | Test scope: which layers? | PHP unit, CLI process tests (real DB), Playwright E2E, perf test. No separate DB-integration, HTTP-handler or frontend component (Vitest/RTL/MSW) suites. | Full pyramid | In DECISIONS.md |
+| D-25 | CSV (formula) injection in exported files. | Prefix cells starting with `=`, `+`, `-`, `@`, tab, CR with `'` in `rejects.csv` only; stored data unchanged. | Strip characters | In DECISIONS.md |
+| D-26 | Unrestricted file upload. | `.csv` extension + `finfo` MIME + content sniff (no NUL, valid encoding, header parses); stored outside `public/`, never executed. | Extension only | In DECISIONS.md |
+| D-27 | Size and row limits. | 200,000 data rows (brief's limit; 422 / CLI exit 3), counted while streaming, plus a 200 MB upload cap (my choice; 413). | No row cap | In DECISIONS.md |
+| D-28 | SQL injection and stored XSS. | Prepared statements only (emulation off); JSON + `nosniff`, `rejects.csv` as attachment; React text nodes, `dangerouslySetInnerHTML` banned. | Sanitise on input | In DECISIONS.md |
+| D-29 | Path traversal and file naming (OWASP A01). | Stored as `UPLOAD_DIR/<uuid>.csv` (0600); client name display-only; UUID-validated ids; `realpath` containment check; CLI `--file` must be a regular readable file. | Keep client name | In DECISIONS.md |
+| D-30 | MCP: optional or in scope? | In scope; built last (delivery step 23) with stdio process tests. | Optional | Agreed |
 
 ## Author questions
 
