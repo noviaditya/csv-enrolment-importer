@@ -1,0 +1,13 @@
+{
+  "source_path": "/home/noviaditya/Projects/moodle-coding-challenge/enrolment-sync/docs/CONVENTIONS.md",
+  "type": "DOC",
+  "confidence": "medium",
+  "manifest_override": false,
+  "title": "Conventions",
+  "summary": "Project conventions covering PHP and TypeScript code style, git commit practice, and testing principles.",
+  "scope": ["PHP", "PSR-12", "TypeScript", "git commits", "testing"],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": "No ADR signals (no Status field, no numbered filename, no Context/Decision/Consequences sections). No PRD signals (no user stories, acceptance criteria). No SPEC signals (no endpoints, schemas, protocol definitions). Content is a short list of prescriptive coding and process guidelines, which reads as supporting context rather than locked decisions or product requirements. Classified as DOC at medium confidence because the rules are prescriptive in tone but carry no decision record or requirement structure."
+}

@@ -1,0 +1,13 @@
+{
+  "source_path": "/home/noviaditya/Projects/moodle-coding-challenge/enrolment-sync/docs/01-backend-spec.md",
+  "type": "SPEC",
+  "confidence": "medium",
+  "manifest_override": false,
+  "title": "Backend Spec (draft v0.1): PHP 8.4 + PostgreSQL 16",
+  "summary": "Technical specification for the PHP 8.4 and PostgreSQL 16 enrolment-sync backend: data model, import pipeline, CLI and HTTP API contracts, MCP, security, and performance budget.",
+  "scope": ["PHP 8.4", "PostgreSQL 16", "enrolment sync", "CSV import pipeline", "CLI (bin/sync)", "HTTP API", "MCP stdio server", "data model (people, enrolments, import_runs, import_previews, preview_rows)", "classification precedence", "apply transaction and advisory lock", "CSV upload security", "performance budget", "Docker/compose configuration"],
+  "cross_refs": ["CONVENTIONS.md", "DECISIONS.md", "docker-compose.yml"],
+  "locked": false,
+  "precedence": null,
+  "notes": "Signals: endpoint tables, SQL schema, CLI exit-code contract, performance budget, security checks -> SPEC. No Status/Context/Decision/Consequences ADR structure and no user stories or acceptance criteria, so not ADR or PRD. Filename contains 'spec' but does not follow the SPEC-*.md convention, so the heuristic did not fire; classification rests on content only. Document is marked draft v0.1."
+}
