@@ -34,8 +34,9 @@ Principle (CONVENTIONS.md): test behaviour; every bug fix gets a test that faile
 13. **Names**: `  mary   ann ` -> `Mary Ann`; `O'BRIEN` -> `O'Brien`; `McDonald` untouched; person name not overwritten by older row.
 14. **Rejects.csv**: contains exactly validation failures and conflicts with original cells plus reason columns.
 15. **MCP (if built)**: apply without token refused; token for another file refused; token reuse refused.
-16. **Invalid role/status**: `role=professor` and `status=archived` -> `skip/invalid_value`; validation order is missing_field, invalid_email, invalid_value, bad_date, ends_before_start.
+16. **Invalid role/status**: `role=professor` and `status=archived` -> `skip/invalid_value`; primary reason order is missing_field, invalid_email, invalid_value, bad_date, ends_before_start.
 17. **Notes ignored**: a row differing only in `notes` is `unchanged`; `notes` is never persisted.
+18. **Several problems on one row**: all are listed in text/API/`rejects.csv`; CLI JSON has one object for that line with the primary reason.
 
 ## 3. Fixtures
 

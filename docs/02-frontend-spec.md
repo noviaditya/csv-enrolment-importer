@@ -30,7 +30,7 @@ Model with a `useReducer` and a discriminated union so impossible states are unr
 - Summary cards, one per action: create, update, unchanged, skip, conflict, each with count, colour **and** text label (no colour-only meaning). Clicking a card sets the action filter.
 - Filters: action (multi-select chips), reason (dropdown, only reasons present), free text on email/course/line number. State kept in the URL query string so a filtered view can be shared/reloaded.
 - Table (server-side pagination, 50/page, page size selector): `Line | Action | Reason | Email | Course | Role | What will change`.
-  - Reason column shows code **and** plain-English message, e.g. `invalid_email: "john@example.com@example.com" is not a valid email address.`
+  - Reason column shows code **and** plain-English message, e.g. `invalid_email: "john@example.com@example.com" is not a valid email address.` A row with several failures lists every problem (field + message), primary reason first.
   - `update` rows expand to a before -> after list per field (`status: active -> suspended`).
   - `skip`/`conflict` rows have a "why" line; conflict rows list the other rows in the group (line numbers).
 - Primary action: **Apply import** (disabled when nothing to create/update). Confirm dialog states exact counts: "This will create 32 and update 0 enrolments. 4 rows will not be imported." Secondary: **Download rejects.csv** (enabled when rejects exist), **Start over**.
@@ -75,3 +75,4 @@ web/
 - 409/410/network failures show the right message.
 - Rejects button links to the correct URL; disabled when none.
 - Unknown reason code from the API still renders (falls back to the raw code).
+- A row with several problems shows all of them, primary reason first.

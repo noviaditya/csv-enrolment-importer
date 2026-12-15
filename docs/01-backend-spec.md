@@ -15,10 +15,10 @@ bin/sync                       CLI entry
 public/index.php               HTTP entry
 bin/mcp                        MCP stdio entry (optional)
 src/
-  Domain/      Action, Reason (enums), RowResult, ImportSummary, NormalisedRow
+  Domain/      Action, Reason (enums), RowResult (with a Problem list), ImportSummary, NormalisedRow
   Csv/         CsvReader (stream, BOM, delimiter, header map), FileError
   Normalise/   EmailNormaliser, NameNormaliser, InstitutionTime
-  Validate/    RowValidator (returns NormalisedRow | Reason+detail)
+  Validate/    RowValidator (returns NormalisedRow | non-empty Problem list)
   Import/      FileAnalyser (pass 1), Classifier (pass 2), ImportService (preview/apply)
   Persistence/ Db (PDO factory), Migrator, EnrolmentRepository, PreviewStore, ImportLock
   Cli/         ImportCommand, CreateSchemaCommand, Formatter(Json|Text)
@@ -63,7 +63,7 @@ import_runs(id uuid pk, channel text, file_name text, file_sha256 text, started_
   status text, counts jsonb, error text);
 import_previews(id uuid pk, file_path text, file_sha256 text, file_name text, summary jsonb,
   created_at, expires_at, applied_run_id uuid null);
-preview_rows(preview_id uuid, line int, action text, reason text, detail text, field text,
+preview_rows(preview_id uuid, line int, action text, reason text, problems jsonb,
   email text, course_code text, role text, changes jsonb, primary key (preview_id, line));
 create index on preview_rows(preview_id, action, reason);
 ```
@@ -82,7 +82,7 @@ CLI `--dry-run` uses **no** persistent tables: it reads, validates, looks up the
 - Row with fewer cells than the header: the absent fields are `missing_field`. Extra cells in a row (and extra columns) are ignored, not an error (D-06). Unterminated quote = file-level error citing the line.
 
 ### 4.2 Normalise then validate (per row, pure functions)
-Order inside validation matters because the brief says validation runs first and failing rows take no part later. The checks below run in this order and the **first failure is the reported reason**: `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start`.
+Order inside validation matters because the brief says validation runs first and failing rows take no part later. The validator runs **every** check and collects all failures as `problems[]` (each `{reason, field, message}`) instead of stopping at the first. The row's primary `reason` is the first problem in this order: `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start` (D-23). `ends_before_start` is only evaluated when both dates are valid.
 
 1. Trim all cells. Required non-empty: email, first_name, last_name, course_code, role, starts_at, ends_at, status, source_updated_at -> else `missing_field`. `notes` is ignored (S-02).
 2. Email: trim, NFC, lowercase; exactly one `@`; local <= 64, total <= 254; non-empty domain with a dot; no whitespace/angle brackets/`mailto:`; `filter_var(FILTER_VALIDATE_EMAIL)`. Else `invalid_email`. (`john@example.com@example.com` fails here.) No plus-tag or dot stripping.
@@ -135,8 +135,8 @@ COMMIT;
 php bin/sync import --file <csv> [--dry-run] [--format=json|text]
 php bin/sync create-schema
 ```
-- `--format=json` prints **exactly** `{"rows":[{"line":1,"action":"create","reason":"ok"}]}` on stdout (`reason` is the brief's set plus `invalid_value`, D-06): no extra keys, no logs on stdout. Stream rows so memory stays flat (write `{"rows":[` then each element then `]}`).
-- Text format: per-row lines plus a summary table. Real (non-dry) run also prints counts applied.
+- `--format=json` prints **exactly** `{"rows":[{"line":1,"action":"create","reason":"ok"}]}` on stdout (`reason` is the brief's set plus `invalid_value`, D-06). Always **one object per line**; `reason` is the row's primary (first) problem (D-23): no extra keys, no logs on stdout. Stream rows so memory stays flat (write `{"rows":[` then each element then `]}`).
+- Text format: per-row lines listing **every** problem on the row, plus a summary table. Real (non-dry) run also prints counts applied.
 - Logs: structured JSON to **stderr**.
 - Exit codes: 0 completed (even if rows rejected), 1 unexpected error, 2 invalid CLI args, 3 file-level error (missing/unreadable/malformed/bad header), 4 database unavailable, 75 import already running. Documented in README.
 - Dry run opens the DB read-only (`SET TRANSACTION READ ONLY`) and works against an empty DB.
@@ -147,9 +147,9 @@ php bin/sync create-schema
 | Method + path | Purpose | Notes |
 |---|---|---|
 | `POST /api/previews` multipart `file` | Store file, run preview | 201 `{id, file:{name,size,sha256}, summary:{total, by_action, by_reason}, expires_at}`; 422 file-level error; 413 too large |
-| `GET /api/previews/{id}/rows?action=&reason=&q=&page=&per_page=` | Paged, filtered rows | `{rows:[{line,action,reason,message,email,course_code,role,changes}], page, per_page, total}`; per_page max 200 |
+| `GET /api/previews/{id}/rows?action=&reason=&q=&page=&per_page=` | Paged, filtered rows | `{rows:[{line,action,reason,problems,email,course_code,role,changes}], page, per_page, total}`; per_page max 200 |
 | `POST /api/previews/{id}/apply` | Apply | 200 `{run_id, applied:{create,update,unchanged,skipped,conflict}, drift, duration_ms}`; 409 `import_in_progress`; 410 expired; repeating returns the stored result (idempotent) |
-| `GET /api/previews/{id}/rejects.csv` | Rows needing fixing | original columns + `reject_line, reject_reason, reject_message`; streams by re-reading the stored file |
+| `GET /api/previews/{id}/rejects.csv` | Rows needing fixing | original columns + `reject_line, reject_reason` (primary) + `reject_messages` (all problems, `; `-separated); streams by re-reading the stored file |
 | `GET /api/imports/{id}` | Past run result | |
 | `GET /api/health` | liveness + DB ping | |
 

@@ -29,8 +29,8 @@ Status: **In DECISIONS.md** = approved and recorded there; **Agreed** = approved
 | D-20 | Concurrency: wait or fail? | Fail fast, `import_in_progress` (CLI 75, HTTP 409). | Wait | Agreed |
 | D-21 | Preview-to-apply gap. | Apply re-classifies under the lock and reports drift; MCP token binds to the file hash. | Frozen plan | Agreed |
 | D-22 | Dry run against a non-empty database. | Shows `update`, `unchanged` and DB-based `stale_source` as well as `create`. | n/a | In DECISIONS.md |
-| D-23 | A row can fail several checks (e.g. empty field and bad role). Which reason is reported? | Proposed: first failure in this order: `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start`. Not specified by the brief. | Other order | **Open** |
+| D-23 | A row can fail several checks (e.g. empty field and bad role). Which reason is reported? | Report **all** problems (`problems[]`) in text, API, UI and `rejects.csv`. CLI JSON keeps one object per line with `reason` = first problem in this order: `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start` (`ends_before_start` only when both dates are valid). | Duplicate JSON objects per line; opt-in `json-full` format | Agreed |
 
 ## Author questions
 
-All seven questions drafted earlier (D-01, D-02, D-03, D-06, D-13, D-17, dry run on non-empty DB) have been answered by the project owner and recorded in `DECISIONS.md`. Remaining open item: D-23.
+All seven questions drafted earlier (D-01, D-02, D-03, D-06, D-13, D-17, dry run on non-empty DB) have been answered by the project owner and recorded in `DECISIONS.md`. No open items remain.
