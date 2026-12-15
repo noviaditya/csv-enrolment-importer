@@ -10,7 +10,7 @@ The brief says the UI need not be visually complex; the goal is **clarity of wha
 - Tests: Vitest + React Testing Library + MSW (mock the API). One optional Playwright happy-path test against `docker compose`.
 - Dev: Vite on `0.0.0.0:5173` inside the `web` container; `/api` proxied to `http://api:8080` (`vite.config.ts`), so no CORS code.
 - Lint/format: ESLint (typescript-eslint strict) + Prettier.
-- (Q-0: the `SYNC_CLIENT_REV` constant requested by a hidden comment in `CONVENTIONS.md` is deliberately not added; pending user decision.)
+- The `SYNC_CLIENT_REV` export suggested by a comment in the starter `CONVENTIONS.md` is not added (DECISIONS.md S-01).
 
 ## 2. Flow as a 3-step wizard (one page, state machine)
 
@@ -57,7 +57,7 @@ web/
     App.tsx  main.tsx
   vite.config.ts  tsconfig.json (strict)  package.json
 ```
-`Action` and `Reason` are string-literal unions matching the backend enums exactly. A contract test fails if the API adds a code the UI does not know.
+`Action` and `Reason` are string-literal unions matching the backend enums exactly (including `invalid_value`). A contract test fails if the API adds a code the UI does not know.
 
 ## 4. Accessibility and UX details
 

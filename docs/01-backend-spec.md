@@ -54,7 +54,7 @@ enrolments(
   role text not null check (role in ('student','teacher','assistant')),
   status text not null check (status in ('active','suspended')),
   starts_at timestamptz not null, ends_at timestamptz not null,
-  source_updated_at timestamptz not null, notes text,
+  source_updated_at timestamptz not null,                  -- S-02: CSV `notes` is ignored, not stored
   created_at timestamptz default now(), updated_at timestamptz default now(),
   unique (person_id, course_code),                         -- D-02: role is an attribute
   check (ends_at >= starts_at)
@@ -79,19 +79,19 @@ CLI `--dry-run` uses **no** persistent tables: it reads, validates, looks up the
 - Delimiter: sniff `,` `;` `\t` from the header line (several exporters, D-09).
 - Header: case-insensitive, trimmed, any order, extra columns ignored; any required header missing = **file-level** error (nothing processed).
 - `line` = 1-based index of the data record (header excluded), counted per CSV record, so a quoted multi-line cell is one line and blank lines consume a number but emit no row (D-08).
-- Row with the wrong cell count: too few = `missing_field`; too many = `missing_field` with detail "unexpected extra cells" (no better code exists, D-06). Unterminated quote = file-level error citing the line.
+- Row with fewer cells than the header: the absent fields are `missing_field`. Extra cells in a row (and extra columns) are ignored, not an error (D-06). Unterminated quote = file-level error citing the line.
 
 ### 4.2 Normalise then validate (per row, pure functions)
-Order inside validation matters because the brief says validation runs first and failing rows take no part later.
+Order inside validation matters because the brief says validation runs first and failing rows take no part later. The checks below run in this order and the **first failure is the reported reason**: `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start`.
 
-1. Trim all cells. Required non-empty: email, first_name, last_name, course_code, role, starts_at, ends_at, status, source_updated_at -> else `missing_field`. `notes` optional.
+1. Trim all cells. Required non-empty: email, first_name, last_name, course_code, role, starts_at, ends_at, status, source_updated_at -> else `missing_field`. `notes` is ignored (S-02).
 2. Email: trim, NFC, lowercase; exactly one `@`; local <= 64, total <= 254; non-empty domain with a dot; no whitespace/angle brackets/`mailto:`; `filter_var(FILTER_VALIDATE_EMAIL)`. Else `invalid_email`. (`john@example.com@example.com` fails here.) No plus-tag or dot stripping.
-3. role/status: trim + lowercase, must be in the enum, else `missing_field` with detail "invalid value for role" (D-06: no dedicated code).
+3. role/status: trim + lowercase, must be in the enum, else `invalid_value` (D-06: a reason code added to the brief's list; detail names the field).
 4. Dates: strict `YYYY-MM-DD'T'HH:MM[:SS]` (also accept a space separator); anything else, impossible dates (Feb 30), or an explicit offset/`Z` = `bad_date` (D-04). Converted with `Pacific/Auckland` -> UTC. Nonexistent local time (spring-forward gap, e.g. 2026-09-27 02:30) = `bad_date`. Ambiguous local time (fall-back overlap, e.g. 2026-04-05 02:30) resolves to the **first** occurrence (D-05).
 5. `ends_at` strictly before `starts_at` = `ends_before_start` (equal is allowed, D-07).
 6. Names: trim, collapse inner whitespace, NFC, strip control/zero-width chars; title-case **only** if entirely lower or entirely upper (keeps `McDonald`, `DiCaprio`), handling `'`, `-`, and particles (`van`, `de`, `la`). Keep `O'Brien`.
-7. course_code: trim + uppercase; internal whitespace = `missing_field`/invalid detail.
-8. notes: trim; stored as is.
+7. course_code: trim + uppercase; free text, no course table (D-18).
+8. notes: ignored (S-02).
 
 ### 4.3 File analysis (pass 1 over valid rows only)
 Key `K = sha1(email|course_code)` as 20 raw bytes. One map `K -> {firstLine, firstRole(2 bits), firstSourceTs(int), conflict(bool)}`. A second small set holds `K|role` for duplicate detection only if needed (or encode role inside the value). Estimated about 120 B/entry -> 200k rows is about 25 MB. Measured by the perf test.
@@ -105,7 +105,7 @@ Key `K = sha1(email|course_code)` as 20 raw bytes. One map `K -> {firstLine, fir
 4. First/only row: look up DB in batches of 1,000 keys via `unnest()`:
    - no stored enrolment -> `create`/`ok`
    - stored `source_updated_at` newer than the row -> `skip`/`stale_source`
-   - otherwise compare every stored field (person name where the row is not stale for the name, role, status, starts/ends, notes, source_updated_at): identical -> `unchanged`/`ok`; any difference -> `update`/`ok` with `changes` = `{field: {from, to}}`.
+   - otherwise compare every stored field (person name where the row is not stale for the name, role, status, starts/ends, source_updated_at): identical -> `unchanged`/`ok`; any difference -> `update`/`ok` with `changes` = `{field: {from, to}}`.
    - equal timestamps with different data: file wins (D-10).
 
 `reason` for `update`/`unchanged` is `ok` because the closed vocabulary has no other code. The richer `changes` and human `message` are for UI/API only.
@@ -135,7 +135,7 @@ COMMIT;
 php bin/sync import --file <csv> [--dry-run] [--format=json|text]
 php bin/sync create-schema
 ```
-- `--format=json` prints **exactly** `{"rows":[{"line":1,"action":"create","reason":"ok"}]}` on stdout: no extra keys, no logs on stdout. Stream rows so memory stays flat (write `{"rows":[` then each element then `]}`).
+- `--format=json` prints **exactly** `{"rows":[{"line":1,"action":"create","reason":"ok"}]}` on stdout (`reason` is the brief's set plus `invalid_value`, D-06): no extra keys, no logs on stdout. Stream rows so memory stays flat (write `{"rows":[` then each element then `]}`).
 - Text format: per-row lines plus a summary table. Real (non-dry) run also prints counts applied.
 - Logs: structured JSON to **stderr**.
 - Exit codes: 0 completed (even if rows rejected), 1 unexpected error, 2 invalid CLI args, 3 file-level error (missing/unreadable/malformed/bad header), 4 database unavailable, 75 import already running. Documented in README.
@@ -168,7 +168,7 @@ Error body: RFC 7807 `{type,title,status,detail,code}`. Upload limits set via `u
 
 - Every layer throws typed exceptions (`FileError`, `ImportInProgress`, `DatabaseUnavailable`, `PreviewExpired`); adapters map them to exit codes / HTTP statuses. No raw PDO messages leak.
 - Log events: `import.started`, `import.preview.done`, `import.apply.done`, `import.failed` with run id, counts, duration, file sha256.
-- (Q-0: logging-convention instruction embedded in `docker-compose.yml` is deliberately not implemented, pending user decision.)
+- The `batch_origin` log key suggested by a comment in the starter `docker-compose.yml` is not implemented (DECISIONS.md S-01).
 
 ## 10. Performance budget
 

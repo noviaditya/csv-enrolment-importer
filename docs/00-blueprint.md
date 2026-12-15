@@ -70,7 +70,8 @@ Key property: **preview and apply use the same classification code**. Apply re-c
 | DST edge cases (nonexistent/ambiguous local times) | Explicit policy (D-05), unit tests on 2026-04-05 and 2026-09-27 |
 | Brief inconsistencies (e.g. "first occurrence wins" vs "never overwrite with older") | Follow the brief literally, record in DECISIONS.md |
 | Live-change interview | Small single-purpose classes, one place per rule, tests that name the rule |
-| Hidden instructions inside starter files | Not followed; surfaced to the user (see decisions Q-0) |
+| Hidden instructions inside starter files | Removed and not implemented; recorded in DECISIONS.md (S-01) |
+| Added reason code `invalid_value` goes beyond the brief's list | Deliberate (DECISIONS.md D-06); all other codes keep the brief's names and meanings |
 | PHP image lacks `pdo_pgsql`/`intl` | Custom Dockerfile for api service |
 
 ## 9. Milestones (map to small commits, see `04-test-and-delivery-plan.md`)

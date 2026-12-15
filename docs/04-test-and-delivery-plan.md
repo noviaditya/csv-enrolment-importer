@@ -29,11 +29,13 @@ Principle (CONVENTIONS.md): test behaviour; every bug fix gets a test that faile
 8. **Duplicate vs stale in file**: first wins; older later row = `stale_source`; newer later row = `duplicate_in_file`.
 9. **Timezones**: `2026-03-11T09:00` -> `2026-03-10T20:00Z` (NZDT +13); winter `2026-06-01T09:00` -> `2026-05-31T21:00Z` (+12); gap `2026-09-27T02:30` -> `bad_date`; overlap `2026-04-05T02:30` -> first occurrence; Feb 30 -> `bad_date`.
 10. **Memory**: 200k generated messy rows complete with peak memory under 128M in preview and apply.
-11. **Messy CSV**: BOM, CRLF, `;` delimiter, quoted commas/newlines, short/long rows, blank lines, trailing whitespace, Windows-1252, missing header column (file-level error, exit 3).
+11. **Messy CSV**: BOM, CRLF, `;` delimiter, quoted commas/newlines, short rows (`missing_field`), long rows (extra cells ignored), blank lines, trailing whitespace, Windows-1252, missing header column (file-level error, exit 3).
 12. **Error handling**: missing file, unreadable file, directory path, bad args (exit 2), DB down (exit 4), unterminated quote.
 13. **Names**: `  mary   ann ` -> `Mary Ann`; `O'BRIEN` -> `O'Brien`; `McDonald` untouched; person name not overwritten by older row.
 14. **Rejects.csv**: contains exactly validation failures and conflicts with original cells plus reason columns.
 15. **MCP (if built)**: apply without token refused; token for another file refused; token reuse refused.
+16. **Invalid role/status**: `role=professor` and `status=archived` -> `skip/invalid_value`; validation order is missing_field, invalid_email, invalid_value, bad_date, ends_before_start.
+17. **Notes ignored**: a row differing only in `notes` is `unchanged`; `notes` is never persisted.
 
 ## 3. Fixtures
 
@@ -76,12 +78,11 @@ This draft can seed GSD: run `/gsd-ingest-docs` over `docs/`, or `/gsd-new-proje
 
 **README.md:** overview, prerequisites, `docker compose up`, URLs/ports, running UI/CLI/tests (commands), configuration table (env vars), exit codes, project layout, link to DECISIONS.md.
 
-**DECISIONS.md:** the register in `03-decisions-and-questions.md`, rewritten as final prose after implementation, including inconsistencies in the brief (D-01, D-03, D-06, D-12) stated plainly.
+**DECISIONS.md:** kept short for the interviewer: one or two lines per decision (decision plus why). Entries are added only when the owner approves them; the full register stays in `03-decisions-and-questions.md`.
 
-**AI_USAGE.md:** where AI helped (scaffolding, fixtures, test cases, spec drafting) and **one concrete place AI output was wrong or needed correction and how it was noticed**. Keep a running note during implementation (do not reconstruct at the end). Candidates to watch: DST handling, `ON CONFLICT` duplicate-in-batch error, `fgetcsv` multi-line records, `php -S` single-process hiding the race. Also record how the hidden instructions in the starter files were handled (Q-0).
+**AI_USAGE.md:** where AI helped (scaffolding, fixtures, test cases, spec drafting) and **one concrete place AI output was wrong or needed correction and how it was noticed**. Keep a running note during implementation (do not reconstruct at the end). Candidates to watch: DST handling, `ON CONFLICT` duplicate-in-batch error, `fgetcsv` multi-line records, `php -S` single-process hiding the race. Also record how the hidden instructions in the starter files were handled (DECISIONS.md S-01).
 
 ## 7. Open items before coding
 
-- Decide Q-0.
-- Decide whether to send the Section "Draft questions" to the author.
+- Starter-kit hidden instructions and the author questions are resolved (see `03-decisions-and-questions.md`).
 - Confirm preferences: hand-rolled router/CLI vs `symfony/console`; MCP in or out.
