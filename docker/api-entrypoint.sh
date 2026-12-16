@@ -5,4 +5,6 @@ set -eu
 cd /app
 composer install --no-interaction --no-progress --prefer-dist
 
+php bin/sync create-schema
+
 exec "$@"
