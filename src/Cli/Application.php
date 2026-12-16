@@ -6,12 +6,15 @@ namespace EnrolmentSync\Cli;
 
 use EnrolmentSync\Config\Config;
 use EnrolmentSync\Config\ConfigError;
-use EnrolmentSync\Persistence\Db;
+use EnrolmentSync\Csv\FileError;
+use EnrolmentSync\Import\ImportInProgress;
 use EnrolmentSync\Persistence\DatabaseUnavailable;
+use EnrolmentSync\Persistence\Db;
 use EnrolmentSync\Persistence\Migrator;
 
 /**
- * Hand-rolled CLI dispatcher. Exit codes: 0 ok, 1 unexpected, 2 usage, 4 database unavailable.
+ * Hand-rolled CLI dispatcher. One private method maps every throwable to an exit
+ * code and a safe stderr message (CLI-03).
  */
 final class Application
 {
@@ -28,31 +31,60 @@ final class Application
     {
         $command = $argv[1] ?? null;
 
-        if ($command !== 'create-schema') {
-            fwrite(
-                STDERR,
-                "Usage: php bin/sync <command>\n\nCommands:\n  create-schema   Create or update the database schema\n",
-            );
+        if ($command === null) {
+            fwrite(STDERR, ArgumentParser::GENERAL_USAGE . "\n");
 
             return 2;
         }
 
         try {
-            $migrator = new Migrator(new Db($this->config), $this->projectRoot . '/migrations');
+            return match ($command) {
+                'create-schema' => $this->createSchema(),
+                'import' => (new ImportCommand($this->config))->run(array_slice($argv, 2)),
+                default => throw new UsageError(sprintf('Unknown command: %s', $command)),
+            };
+        } catch (\Throwable $e) {
+            return $this->mapThrowable($e);
+        }
+    }
 
-            return (new CreateSchemaCommand($migrator))->run();
-        } catch (DatabaseUnavailable) {
+    private function createSchema(): int
+    {
+        $migrator = new Migrator(new Db($this->config), $this->projectRoot . '/migrations');
+
+        return (new CreateSchemaCommand($migrator))->run();
+    }
+
+    private function mapThrowable(\Throwable $e): int
+    {
+        if ($e instanceof UsageError) {
+            fwrite(STDERR, $e->getMessage() . "\n" . ArgumentParser::USAGE . "\n");
+
+            return 2;
+        }
+        if ($e instanceof FileError) {
+            fwrite(STDERR, $e->getMessage() . "\n");
+
+            return 3;
+        }
+        if ($e instanceof DatabaseUnavailable) {
             fwrite(STDERR, "Database unavailable.\n");
 
             return 4;
-        } catch (ConfigError $e) {
+        }
+        if ($e instanceof ImportInProgress) {
+            fwrite(STDERR, "An import is already running (import_in_progress).\n");
+
+            return 75;
+        }
+        if ($e instanceof ConfigError) {
             fwrite(STDERR, $e->getMessage() . "\n");
 
             return 1;
-        } catch (\Throwable) {
-            fwrite(STDERR, "Unexpected error.\n");
-
-            return 1;
         }
+
+        fwrite(STDERR, "Unexpected error.\n");
+
+        return 1;
     }
 }
