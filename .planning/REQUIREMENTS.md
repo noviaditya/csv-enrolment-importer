@@ -9,51 +9,51 @@ Source of truth for rules: `docs/01-backend-spec.md` (BE) and `docs/02-frontend-
 
 ### Foundation
 
-- [ ] **FND-01**: `docker compose up` brings up `db` (PostgreSQL 16), `api` and `web` with no manual steps, using a custom `docker/api.Dockerfile` (from `php:8.4-cli` with `pdo_pgsql` and `intl`).
-- [ ] **FND-02**: All configuration comes from environment variables (`DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME`, `UPLOAD_DIR`, `PREVIEW_TTL_SECONDS`, `MCP_TOKEN_SECRET`); defaults exist only in compose, and `.env.example` is shipped.
-- [ ] **FND-03**: `php bin/sync create-schema` is idempotent (`schema_migrations` + `IF NOT EXISTS`) and creates `people`, `enrolments` and `import_runs` with the spec's keys and checks (unique email, unique `(person_id, course_code)`, role/status enums, `ends_at >= starts_at`, `timestamptz` columns); the api container runs it on start.
-- [ ] **FND-04**: Tooling and layout are in place: `strict_types` everywhere, PSR-12 (`php_codesniffer`), `phpstan` at max, `phpunit`; module skeleton (Domain, Csv, Normalise, Validate, Import, Persistence, Cli, Http, Mcp) with three entry points; every SQL statement uses PDO prepared statements with `ATTR_EMULATE_PREPARES` off.
-- [ ] **FND-05**: The api service serves `GET /api/health` (liveness + DB ping) through the tiny hand-written router, run with `PHP_CLI_SERVER_WORKERS=4` and `memory_limit=128M`.
+- [x] **FND-01**: `docker compose up` brings up `db` (PostgreSQL 16), `api` and `web` with no manual steps, using a custom `docker/api.Dockerfile` (from `php:8.4-cli` with `pdo_pgsql` and `intl`).
+- [x] **FND-02**: All configuration comes from environment variables (`DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME`, `UPLOAD_DIR`, `PREVIEW_TTL_SECONDS`, `MCP_TOKEN_SECRET`); defaults exist only in compose, and `.env.example` is shipped.
+- [x] **FND-03**: `php bin/sync create-schema` is idempotent (`schema_migrations` + `IF NOT EXISTS`) and creates `people`, `enrolments` and `import_runs` with the spec's keys and checks (unique email, unique `(person_id, course_code)`, role/status enums, `ends_at >= starts_at`, `timestamptz` columns); the api container runs it on start.
+- [x] **FND-04**: Tooling and layout are in place: `strict_types` everywhere, PSR-12 (`php_codesniffer`), `phpstan` at max, `phpunit`; module skeleton (Domain, Csv, Normalise, Validate, Import, Persistence, Cli, Http, Mcp) with three entry points; every SQL statement uses PDO prepared statements with `ATTR_EMULATE_PREPARES` off.
+- [x] **FND-05**: The api service serves `GET /api/health` (liveness + DB ping) through the tiny hand-written router, run with `PHP_CLI_SERVER_WORKERS=4` and `memory_limit=128M`.
 
 ### CSV Reading
 
-- [ ] **CSV-01**: The CSV is read as a stream only (`fopen` + `fgetcsv` or `SplFileObject`); the whole file is never loaded into memory.
-- [ ] **CSV-02**: The reader strips a UTF-8 BOM, handles CRLF and LF, and handles quoted fields containing delimiters and embedded newlines.
-- [ ] **CSV-03**: Invalid UTF-8 that is valid Windows-1252 is transcoded with a recorded warning; any other invalid encoding is a file-level error (D-09).
-- [ ] **CSV-04**: The delimiter is sniffed from the header among `,` `;` tab; the header is matched case-insensitively, trimmed, in any order, with extra columns ignored; a missing required header or an unterminated quote (citing the line) is a file-level error and nothing is processed.
-- [ ] **CSV-05**: `line` is the 1-based CSV record index (header excluded); blank records consume a number but emit no row; short rows give `missing_field` for absent cells; extra cells are ignored (D-06, D-08).
+- [x] **CSV-01**: The CSV is read as a stream only (`fopen` + `fgetcsv` or `SplFileObject`); the whole file is never loaded into memory.
+- [x] **CSV-02**: The reader strips a UTF-8 BOM, handles CRLF and LF, and handles quoted fields containing delimiters and embedded newlines.
+- [x] **CSV-03**: Invalid UTF-8 that is valid Windows-1252 is transcoded with a recorded warning; any other invalid encoding is a file-level error (D-09).
+- [x] **CSV-04**: The delimiter is sniffed from the header among `,` `;` tab; the header is matched case-insensitively, trimmed, in any order, with extra columns ignored; a missing required header or an unterminated quote (citing the line) is a file-level error and nothing is processed.
+- [x] **CSV-05**: `line` is the 1-based CSV record index (header excluded); blank records consume a number but emit no row; short rows give `missing_field` for absent cells; extra cells are ignored (D-06, D-08).
 
 ### Normalisation and Validation
 
-- [ ] **VAL-01**: Emails are trimmed, NFC-normalised and lowercased and validated (exactly one `@`, local <= 64, total <= 254, dotted non-empty domain, no whitespace/angle brackets/`mailto:`, `FILTER_VALIDATE_EMAIL`); failures are `invalid_email`; no plus-tag or dot stripping (D-16).
-- [ ] **VAL-02**: Display names are trimmed, inner whitespace collapsed, NFC-normalised, control/zero-width characters stripped, and title-cased only when entirely lower or entirely upper, keeping `McDonald`, `DiCaprio`, `O'Brien`, hyphens and particles (D-15).
-- [ ] **VAL-03**: `role` and `status` are trimmed and lowercased and must be in their enums (`student|teacher|assistant`, `active|suspended`); otherwise `invalid_value` (D-06).
-- [ ] **VAL-04**: Timestamps accept strict `YYYY-MM-DDTHH:MM[:SS]` (or space separator) in Pacific/Auckland local time and are converted to UTC by `InstitutionTime`; date-only, impossible dates, offsets and `Z` are `bad_date`; a nonexistent local time is `bad_date`; an ambiguous local time resolves to the first occurrence (D-04, D-05).
-- [ ] **VAL-05**: `ends_at` strictly before `starts_at` is `ends_before_start` (checked only when both dates are valid); equal is allowed (D-07).
-- [ ] **VAL-06**: `email`, `first_name`, `last_name`, `course_code`, `role`, `starts_at`, `ends_at`, `status` and `source_updated_at` are required (else `missing_field`, including an empty last name); `course_code` is trimmed and uppercased as free text; `notes` is ignored (D-17, D-18, S-02).
-- [ ] **VAL-07**: The validator runs every check and collects all failures as `problems[]` (`{reason, field, message}`); the primary reason is the first in order `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start` (D-23).
+- [x] **VAL-01**: Emails are trimmed, NFC-normalised and lowercased and validated (exactly one `@`, local <= 64, total <= 254, dotted non-empty domain, no whitespace/angle brackets/`mailto:`, `FILTER_VALIDATE_EMAIL`); failures are `invalid_email`; no plus-tag or dot stripping (D-16).
+- [x] **VAL-02**: Display names are trimmed, inner whitespace collapsed, NFC-normalised, control/zero-width characters stripped, and title-cased only when entirely lower or entirely upper, keeping `McDonald`, `DiCaprio`, `O'Brien`, hyphens and particles (D-15).
+- [x] **VAL-03**: `role` and `status` are trimmed and lowercased and must be in their enums (`student|teacher|assistant`, `active|suspended`); otherwise `invalid_value` (D-06).
+- [x] **VAL-04**: Timestamps accept strict `YYYY-MM-DDTHH:MM[:SS]` (or space separator) in Pacific/Auckland local time and are converted to UTC by `InstitutionTime`; date-only, impossible dates, offsets and `Z` are `bad_date`; a nonexistent local time is `bad_date`; an ambiguous local time resolves to the first occurrence (D-04, D-05).
+- [x] **VAL-05**: `ends_at` strictly before `starts_at` is `ends_before_start` (checked only when both dates are valid); equal is allowed (D-07).
+- [x] **VAL-06**: `email`, `first_name`, `last_name`, `course_code`, `role`, `starts_at`, `ends_at`, `status` and `source_updated_at` are required (else `missing_field`, including an empty last name); `course_code` is trimmed and uppercased as free text; `notes` is ignored (D-17, D-18, S-02).
+- [x] **VAL-07**: The validator runs every check and collects all failures as `problems[]` (`{reason, field, message}`); the primary reason is the first in order `missing_field`, `invalid_email`, `invalid_value`, `bad_date`, `ends_before_start` (D-23).
 
 ### Classification
 
-- [ ] **CLS-01**: File analysis (pass 1) runs over valid rows only and keeps one compact map keyed by a 20-byte `sha1(email|course_code)` (first line, first role, first source timestamp, conflict flag) so memory stays flat.
-- [ ] **CLS-02**: In-file precedence (pass 2) is applied in order: validation failure -> `skip`; more than one distinct role for a person+course -> `conflict/role_conflict_in_file` for every row of the group (including after email case normalisation); non-first row older than the first -> `skip/stale_source`, otherwise `skip/duplicate_in_file` (D-02, D-03); an invalid row never acts as a duplicate/conflict partner.
-- [ ] **CLS-03**: First/only rows are compared to the database in batches of 1,000 keys via `unnest()`: no stored enrolment -> `create/ok`; stored newer than the row -> `skip/stale_source`; any field difference -> `update/ok` with `changes` as `{field: {from, to}}`; identical -> `unchanged/ok`; equal timestamps with different data -> file wins (D-10, D-19, D-22).
-- [ ] **CLS-04**: Preview and apply share one classification code path (`ImportService`/`Classifier`); preview writes nothing to domain tables.
-- [ ] **CLS-05**: A person's name is never overwritten by an older source row (`name_source_updated_at`, D-14), and an older export never changes an enrolment (`stale_source`).
+- [x] **CLS-01**: File analysis (pass 1) runs over valid rows only and keeps one compact map keyed by a 20-byte `sha1(email|course_code)` (first line, first role, first source timestamp, conflict flag) so memory stays flat.
+- [x] **CLS-02**: In-file precedence (pass 2) is applied in order: validation failure -> `skip`; more than one distinct role for a person+course -> `conflict/role_conflict_in_file` for every row of the group (including after email case normalisation); non-first row older than the first -> `skip/stale_source`, otherwise `skip/duplicate_in_file` (D-02, D-03); an invalid row never acts as a duplicate/conflict partner.
+- [x] **CLS-03**: First/only rows are compared to the database in batches of 1,000 keys via `unnest()`: no stored enrolment -> `create/ok`; stored newer than the row -> `skip/stale_source`; any field difference -> `update/ok` with `changes` as `{field: {from, to}}`; identical -> `unchanged/ok`; equal timestamps with different data -> file wins (D-10, D-19, D-22).
+- [x] **CLS-04**: Preview and apply share one classification code path (`ImportService`/`Classifier`); preview writes nothing to domain tables.
+- [x] **CLS-05**: A person's name is never overwritten by an older source row (`name_source_updated_at`, D-14), and an older export never changes an enrolment (`stale_source`).
 
 ### CLI
 
-- [ ] **CLI-01**: `php bin/sync import --file <csv> --dry-run --format=json` streams exactly `{"rows":[{"line":1,"action":"create","reason":"ok"}]}` on stdout (one object per record, `reason` = primary problem, no extra keys, no logs on stdout).
-- [ ] **CLI-02**: `--format=text` prints per-row lines listing every problem plus a summary table.
-- [ ] **CLI-03**: Exit codes and argument handling are stable and documented: 0 completed (even with rejected rows), 1 unexpected error, 2 invalid arguments (usage message, no stack trace), 3 file-level error, 4 database unavailable, 75 import already running.
-- [ ] **CLI-04**: The dry run opens the DB read-only (`SET TRANSACTION READ ONLY`), works against an empty DB, and writes nothing (row counts unchanged).
-- [ ] **CLI-05**: A dry run of the sample file against an empty DB yields 32 `create/ok`, row 5 `skip/invalid_email`, row 10 `skip/missing_field`, rows 15 and 16 `conflict/role_conflict_in_file` (36 data rows).
+- [x] **CLI-01**: `php bin/sync import --file <csv> --dry-run --format=json` streams exactly `{"rows":[{"line":1,"action":"create","reason":"ok"}]}` on stdout (one object per record, `reason` = primary problem, no extra keys, no logs on stdout).
+- [x] **CLI-02**: `--format=text` prints per-row lines listing every problem plus a summary table.
+- [x] **CLI-03**: Exit codes and argument handling are stable and documented: 0 completed (even with rejected rows), 1 unexpected error, 2 invalid arguments (usage message, no stack trace), 3 file-level error, 4 database unavailable, 75 import already running.
+- [x] **CLI-04**: The dry run opens the DB read-only (`SET TRANSACTION READ ONLY`), works against an empty DB, and writes nothing (row counts unchanged).
+- [x] **CLI-05**: A dry run of the sample file against an empty DB yields 32 `create/ok`, row 5 `skip/invalid_email`, row 10 `skip/missing_field`, rows 15 and 16 `conflict/role_conflict_in_file` (36 data rows).
 
 ### Observability and Test Harness
 
-- [ ] **OBS-01**: Typed exceptions (`FileError`, `ImportInProgress`, `DatabaseUnavailable`, `PreviewExpired`) are mapped by adapters to exit codes / HTTP statuses with no raw PDO messages leaking; structured JSON logs (`import.started`, `import.preview.done`, `import.apply.done`, `import.failed`) go to stderr only.
-- [ ] **TST-01**: PHPUnit unit tests (named after the rule they verify) and CLI process tests against the compose `db` cover this phase's behaviour, with `tests/Fixtures/sample.csv` + `sample.expected.json` and small single-defect `messy_*.csv` fixtures.
-- [ ] **QUAL-01**: Code is small and single-purpose: one place per rule, tests that name the rule, so a rule can be changed live (explainability and changeability).
+- [x] **OBS-01**: Typed exceptions (`FileError`, `ImportInProgress`, `DatabaseUnavailable`, `PreviewExpired`) are mapped by adapters to exit codes / HTTP statuses with no raw PDO messages leaking; structured JSON logs (`import.started`, `import.preview.done`, `import.apply.done`, `import.failed`) go to stderr only.
+- [x] **TST-01**: PHPUnit unit tests (named after the rule they verify) and CLI process tests against the compose `db` cover this phase's behaviour, with `tests/Fixtures/sample.csv` + `sample.expected.json` and small single-defect `messy_*.csv` fixtures.
+- [x] **QUAL-01**: Code is small and single-purpose: one place per rule, tests that name the rule, so a rule can be changed live (explainability and changeability).
 
 ### Apply
 
@@ -137,36 +137,36 @@ Which phases cover which requirements. Each requirement maps to exactly one phas
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FND-01 | Phase 1 | Pending |
-| FND-02 | Phase 1 | Pending |
-| FND-03 | Phase 1 | Pending |
-| FND-04 | Phase 1 | Pending |
-| FND-05 | Phase 1 | Pending |
-| CSV-01 | Phase 2 | Pending |
-| CSV-02 | Phase 2 | Pending |
-| CSV-03 | Phase 2 | Pending |
-| CSV-04 | Phase 2 | Pending |
-| CSV-05 | Phase 2 | Pending |
-| VAL-01 | Phase 2 | Pending |
-| VAL-02 | Phase 2 | Pending |
-| VAL-03 | Phase 2 | Pending |
-| VAL-04 | Phase 2 | Pending |
-| VAL-05 | Phase 2 | Pending |
-| VAL-06 | Phase 2 | Pending |
-| VAL-07 | Phase 2 | Pending |
-| CLS-01 | Phase 2 | Pending |
-| CLS-02 | Phase 2 | Pending |
-| CLS-03 | Phase 2 | Pending |
-| CLS-04 | Phase 2 | Pending |
-| CLS-05 | Phase 2 | Pending |
-| CLI-01 | Phase 2 | Pending |
-| CLI-02 | Phase 2 | Pending |
-| CLI-03 | Phase 2 | Pending |
-| CLI-04 | Phase 2 | Pending |
-| CLI-05 | Phase 2 | Pending |
-| OBS-01 | Phase 2 | Pending |
-| TST-01 | Phase 2 | Pending |
-| QUAL-01 | Phase 2 | Pending |
+| FND-01 | Phase 1 | Complete |
+| FND-02 | Phase 1 | Complete |
+| FND-03 | Phase 1 | Complete |
+| FND-04 | Phase 1 | Complete |
+| FND-05 | Phase 1 | Complete |
+| CSV-01 | Phase 2 | Complete |
+| CSV-02 | Phase 2 | Complete |
+| CSV-03 | Phase 2 | Complete |
+| CSV-04 | Phase 2 | Complete |
+| CSV-05 | Phase 2 | Complete |
+| VAL-01 | Phase 2 | Complete |
+| VAL-02 | Phase 2 | Complete |
+| VAL-03 | Phase 2 | Complete |
+| VAL-04 | Phase 2 | Complete |
+| VAL-05 | Phase 2 | Complete |
+| VAL-06 | Phase 2 | Complete |
+| VAL-07 | Phase 2 | Complete |
+| CLS-01 | Phase 2 | Complete |
+| CLS-02 | Phase 2 | Complete |
+| CLS-03 | Phase 2 | Complete |
+| CLS-04 | Phase 2 | Complete |
+| CLS-05 | Phase 2 | Complete |
+| CLI-01 | Phase 2 | Complete |
+| CLI-02 | Phase 2 | Complete |
+| CLI-03 | Phase 2 | Complete |
+| CLI-04 | Phase 2 | Complete |
+| CLI-05 | Phase 2 | Complete |
+| OBS-01 | Phase 2 | Complete |
+| TST-01 | Phase 2 | Complete |
+| QUAL-01 | Phase 2 | Complete |
 | APP-01 | Phase 3 | Pending |
 | APP-02 | Phase 3 | Pending |
 | APP-03 | Phase 3 | Pending |

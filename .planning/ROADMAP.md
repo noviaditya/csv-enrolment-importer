@@ -14,8 +14,8 @@ Standing rule for all phases: tests are never run without the owner's explicit g
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation** - Docker stack, config, schema bootstrap and project tooling
-- [ ] **Phase 2: Import Core and CLI Dry Run** - Stream, validate, analyse and classify a CSV; preview via CLI
+- [x] **Phase 1: Foundation** - Docker stack, config, schema bootstrap and project tooling (completed 2026-12-16)
+- [x] **Phase 2: Import Core and CLI Dry Run** - Stream, validate, analyse and classify a CSV; preview via CLI (completed 2026-12-16)
 - [ ] **Phase 3: Apply, Idempotency and Scale** - Locked atomic apply, idempotent re-import, 200k rows under 128M
 - [ ] **Phase 4: HTTP API and Upload Security** - Preview/apply/rejects endpoints with hardened uploads
 - [ ] **Phase 5: Web UI** - Registrar wizard (upload, preview, apply, result) with Playwright E2E
@@ -33,7 +33,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. The `people`, `enrolments` and `import_runs` tables exist after startup, and running `php bin/sync create-schema` a second time changes nothing and does not fail.
   4. All configuration is read from environment variables, `.env.example` lists every variable, and no defaults are hard-coded in PHP.
   5. The static-analysis, code-style and test tooling (phpstan max, phpcs PSR-12, phpunit) are configured so each can be invoked once the owner approves running them.
-**Plans**: TBD
+**Plans**: 4/4 plans complete
+- [x] 01-01-PLAN.md
+- [x] 01-02-PLAN.md
+- [x] 01-03-PLAN.md
+- [x] 01-04-PLAN.md
 
 ### Phase 2: Import Core and CLI Dry Run
 **Goal**: An operator can dry-run any messy CSV and get a correct, row-identified classification of every row (create, update, unchanged, skip, conflict) without anything being written.
@@ -45,7 +49,14 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Rows with several faults show all problems (text format and `problems[]`) while the JSON `reason` is the primary one; bad role/status gives `invalid_value`; DST gap times are `bad_date` and ambiguous times resolve to the first occurrence.
   4. Against a non-empty database the dry run also reports `update`, `unchanged` and database-based `stale_source`, and the database row counts and `updated_at` values are identical before and after.
   5. A missing file, bad arguments, an unreachable database or a malformed file produce the documented exit codes (2, 3, 4) with a usage or error message and no stack trace; logs go to stderr only.
-**Plans**: TBD
+**Plans**: 7/7 plans complete
+- [x] 02-01-PLAN.md
+- [x] 02-02-PLAN.md
+- [x] 02-03-PLAN.md
+- [x] 02-04-PLAN.md
+- [x] 02-05-PLAN.md
+- [x] 02-06-PLAN.md
+- [x] 02-07-PLAN.md
 
 ### Phase 3: Apply, Idempotency and Scale
 **Goal**: An operator can apply an import for real and trust it: atomic, safe to repeat, safe under concurrent runs, never overwriting fresher data, and fast and small enough for 200k-row files.
@@ -57,7 +68,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Two simultaneous imports leave the database exactly as one run would, and the loser exits with code 75 and an `import_in_progress` message instead of waiting.
   4. A stored enrolment with a newer `source_updated_at` is never overwritten by an older file row (and a person's name is not overwritten by an older row), while an equal timestamp with different data updates; enrolments absent from the file are left alone.
   5. A generated 200,000-row messy file is previewed and applied under `memory_limit=128M` (peak under 80 MB asserted) and each takes under about 60 seconds.
-**Plans**: TBD
+**Plans**: 0/4 plans complete
+- [ ] 03-01-PLAN.md
+- [ ] 03-02-PLAN.md
+- [ ] 03-03-PLAN.md
+- [ ] 03-04-PLAN.md
 
 ### Phase 4: HTTP API and Upload Security
 **Goal**: Any client can upload a CSV, page through the classified preview, apply it once, and download the rejects, with hostile files and inputs handled safely.
@@ -69,7 +84,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. `rejects.csv` contains exactly the validation failures and conflicts with the original columns plus `reject_line`, `reject_reason` and `reject_messages`, and cells starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with a single quote.
   4. A renamed `.exe`/`.php`, a binary file, a wrong-MIME file, an oversized upload (413) and a file over 200,000 rows (422) are rejected with a clear problem+json message and nothing is stored; a client file name like `../../x.csv` never influences the stored path.
   5. Errors are `application/problem+json`, JSON responses carry `nosniff`, `rejects.csv` downloads as an attachment, and expired previews and their files are cleaned up.
-**Plans**: TBD
+**Plans**: 0/5 plans complete
+- [ ] 04-01-PLAN.md
+- [ ] 04-02-PLAN.md
+- [ ] 04-03-PLAN.md
+- [ ] 04-04-PLAN.md
+- [ ] 04-05-PLAN.md
 
 ### Phase 5: Web UI
 **Goal**: A registrar can upload a file, understand the preview, fix problems using `rejects.csv`, apply, and confirm the result in the browser.
@@ -82,7 +102,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. A non-CSV or oversized file shows the server's error message with a way to choose another file, an upload can be cancelled, an expired preview prompts re-upload, and a 409 keeps the preview with a **Retry Apply** option.
   4. A double-click on the confirm button applies once, and a cell containing `<script>alert(1)</script>` appears as plain text with no script running.
   5. The Playwright E2E suite covering these scenarios against the running compose stack is in place (run only with the owner's go-ahead).
-**Plans**: TBD
+**Plans**: 0/6 plans complete
+- [ ] 05-01-PLAN.md
+- [ ] 05-02-PLAN.md
+- [ ] 05-03-PLAN.md
+- [ ] 05-04-PLAN.md
+- [ ] 05-05-PLAN.md
+- [ ] 05-06-PLAN.md
 
 ### Phase 6: MCP Server and Delivery Docs
 **Goal**: An AI agent can preview and apply an import only through a human-in-the-loop token, and a reviewer can run, understand and evaluate the whole project from the written deliverables.
@@ -93,7 +119,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. `apply_import` succeeds with the matching token and file, and is refused with an explanatory error when the token is missing, belongs to a different file, has expired, or was already used.
   3. A reviewer following the README can bring the stack up, find the URLs and ports, run the UI/CLI/tests, read the env var table and the exit-code list, and navigate the project layout.
   4. `DECISIONS.md` lists every brief ambiguity with its resolution in one or two lines (Agreed items moved over after implementation), and `AI_USAGE.md` names where AI helped, one concrete AI mistake and how it was caught, and how the hidden starter instructions were handled.
-**Plans**: TBD
+**Plans**: 0/5 plans complete
+- [ ] 06-01-PLAN.md
+- [ ] 06-02-PLAN.md
+- [ ] 06-03-PLAN.md
+- [ ] 06-04-PLAN.md
+- [ ] 06-05-PLAN.md
 
 ## Progress
 
@@ -102,7 +133,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/TBD | Not started | - |
+| 1. Foundation | 4/4 | Complete    | 2026-12-16 |
 | 2. Import Core and CLI Dry Run | 0/TBD | Not started | - |
 | 3. Apply, Idempotency and Scale | 0/TBD | Not started | - |
 | 4. HTTP API and Upload Security | 0/TBD | Not started | - |
