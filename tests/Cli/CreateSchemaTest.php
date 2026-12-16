@@ -64,10 +64,17 @@ final class CreateSchemaTest extends TestCase
         $columns = $pdo->query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'");
         self::assertInstanceOf(\PDOStatement::class, $columns);
 
+        self::assertArrayHasKey('n', $row);
+        self::assertArrayHasKey('last_applied', $row);
+        self::assertIsNumeric($row['n']);
+        self::assertIsString($row['last_applied']);
+        $columnCount = $columns->fetchColumn();
+        self::assertIsNumeric($columnCount);
+
         return [
             'migrations' => (int) $row['n'],
-            'last_applied' => (string) $row['last_applied'],
-            'columns' => (int) $columns->fetchColumn(),
+            'last_applied' => $row['last_applied'],
+            'columns' => (int) $columnCount,
         ];
     }
 
