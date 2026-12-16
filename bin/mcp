@@ -1,0 +1,10 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+// stdout is reserved for MCP protocol messages; the server body arrives in Phase 6.
+fwrite(STDERR, "MCP server is not available yet.\n");
+exit(1);
