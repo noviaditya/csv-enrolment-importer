@@ -17,6 +17,9 @@
         <testsuite name="Cli">
             <directory>tests/Cli</directory>
         </testsuite>
+        <testsuite name="Perf">
+            <directory>tests/Perf</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
