@@ -1,0 +1,7 @@
+/vendor/
+/web/node_modules/
+/web/dist/
+/.env
+/var/
+/.phpunit.cache/
+/.phpstan.cache/

@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-sync}
       POSTGRES_DB: ${DB_NAME:-sync}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
@@ -16,20 +16,35 @@ services:
       retries: 10
 
   api:
-    image: php:8.4-cli
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
     working_dir: /app
     volumes:
       - ./:/app
+    # Run from the bind mount so edits apply on a plain `docker compose up` (no image rebuild).
+    entrypoint: ["sh", "/app/docker/api-entrypoint.sh"]
+    command: ["php", "-d", "memory_limit=128M", "-S", "0.0.0.0:8080", "-t", "public"]
+    ports:
+      - "8080:8080"
     environment:
       DB_HOST: db
+      DB_PORT: "5432"
       DB_USER: ${DB_USER:-sync}
       DB_PASSWORD: ${DB_PASSWORD:-sync}
       DB_NAME: ${DB_NAME:-sync}
+      UPLOAD_DIR: ${UPLOAD_DIR:-/app/var/uploads}
+      PREVIEW_TTL_SECONDS: ${PREVIEW_TTL_SECONDS:-3600}
+      MCP_TOKEN_SECRET: ${MCP_TOKEN_SECRET:-dev-only-change-me}
+      PHP_CLI_SERVER_WORKERS: "4"
     depends_on:
       db:
         condition: service_healthy
-    # Replace with the command that serves your API.
-    command: ["php", "-v"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health"]
+      interval: 5s
+      retries: 30
+      start_period: 90s
 
   web:
     image: node:22
