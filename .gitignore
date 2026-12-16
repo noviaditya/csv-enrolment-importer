@@ -5,3 +5,4 @@
 /var/
 /.phpunit.cache/
 /.phpstan.cache/
+/.local/
