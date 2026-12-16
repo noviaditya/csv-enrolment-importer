@@ -35,12 +35,7 @@ final class CsvReader
         $stream = new RecordStream($handle);
 
         try {
-            $header = $stream->next();
-            if ($header === null) {
-                throw FileError::because('The file is empty (no header record)');
-            }
-
-            $headerText = $guard->guard($header['record'], $header['index']);
+            $headerText = $this->readHeader($stream, $guard);
             $delimiter = DelimiterSniffer::sniff($headerText);
             /** @var array<string, int> $map */
             $map = self::headerMap($headerText, $delimiter);
@@ -61,11 +56,60 @@ final class CsvReader
     }
 
     /**
+     * Original header cells (in file order) and each raw record's original cells
+     * paired with its 1-based data line number, sharing the exact decoding,
+     * delimiter, transcoding and line counting used by rows(). Used by the rejects
+     * download so the CSV is re-read without a second parser.
+     *
+     * @return array{headers: list<string>, records: \Generator<int, array{line: int, cells: list<string>}>}
+     */
+    public function rawArchive(): array
+    {
+        $handle = self::open($this->path);
+        $guard = $this->guard;
+        $stream = new RecordStream($handle);
+
+        $headerText = $this->readHeader($stream, $guard);
+        $delimiter = DelimiterSniffer::sniff($headerText);
+        self::headerMap($headerText, $delimiter);
+        $headers = self::parseRecord($headerText, $delimiter);
+
+        $records = (static function () use ($handle, $guard, $stream, $delimiter): \Generator {
+            try {
+                while (($record = $stream->next()) !== null) {
+                    $text = $guard->guard($record['record'], $record['index']);
+                    if (trim($text) === '') {
+                        continue;
+                    }
+                    yield [
+                        'line' => $record['index'] - 1,
+                        'cells' => self::parseRecord($text, $delimiter),
+                    ];
+                }
+            } finally {
+                fclose($handle);
+            }
+        })();
+
+        return ['headers' => $headers, 'records' => $records];
+    }
+
+    /**
      * @return list<string>
      */
     public function warnings(): array
     {
         return $this->guard->warnings();
+    }
+
+    private function readHeader(RecordStream $stream, EncodingGuard $guard): string
+    {
+        $header = $stream->next();
+        if ($header === null) {
+            throw FileError::because('The file is empty (no header record)');
+        }
+
+        return $guard->guard($header['record'], $header['index']);
     }
 
     /**

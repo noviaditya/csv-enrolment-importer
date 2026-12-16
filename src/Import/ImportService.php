@@ -7,6 +7,7 @@ namespace EnrolmentSync\Import;
 use EnrolmentSync\Csv\CsvReader;
 use EnrolmentSync\Csv\CsvRow;
 use EnrolmentSync\Csv\FileError;
+use EnrolmentSync\Csv\RowLimit;
 use EnrolmentSync\Domain\Action;
 use EnrolmentSync\Domain\ImportSummary;
 use EnrolmentSync\Domain\NormalisedRow;
@@ -76,6 +77,8 @@ final class ImportService
         $preflight = (new CsvReader($path))->rows();
         $preflight->valid();
 
+        RowLimit::assertWithin($path);
+
         $this->repository->beginReadOnly();
 
         try {
@@ -104,6 +107,8 @@ final class ImportService
         if ($sha256 === false) {
             throw FileError::because(sprintf('File could not be read: %s', $path));
         }
+
+        RowLimit::assertWithin($path);
 
         $pdo = $this->repository->pdo();
         $pdo->beginTransaction();

@@ -24,7 +24,7 @@ services:
       - ./:/app
     # Run from the bind mount so edits apply on a plain `docker compose up` (no image rebuild).
     entrypoint: ["sh", "/app/docker/api-entrypoint.sh"]
-    command: ["php", "-d", "memory_limit=128M", "-S", "0.0.0.0:8080", "-t", "public"]
+    command: ["php", "-d", "memory_limit=128M", "-d", "upload_max_filesize=200M", "-d", "post_max_size=201M", "-d", "display_errors=0", "-S", "0.0.0.0:8080", "-t", "public"]
     ports:
       - "8080:8080"
     environment:
