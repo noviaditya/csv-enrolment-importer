@@ -51,8 +51,20 @@ services:
     working_dir: /app/web
     volumes:
       - ./:/app
-    # Replace with your frontend dev command.
-    command: ["node", "-v"]
+      # Keeps container-installed node_modules out of the host checkout.
+      - webmodules:/app/web/node_modules
+    command: ["sh", "-c", "npm install --no-audit --no-fund && npm run dev"]
+    ports:
+      - "5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5173/"]
+      interval: 5s
+      retries: 30
+      start_period: 90s
 
 volumes:
   dbdata:
+  webmodules:
