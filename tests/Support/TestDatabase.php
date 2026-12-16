@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace EnrolmentSync\Tests\Support;
 
+use EnrolmentSync\Config\Config;
+use EnrolmentSync\Persistence\Db;
+
 /**
  * Creates and resets the scratch sync_test database and runs the CLI against it.
  * Refuses any database name other than sync_test so a test can never truncate the
@@ -105,6 +108,93 @@ final class TestDatabase
         $statement->execute();
 
         return (string) $statement->fetchColumn();
+    }
+
+    /**
+     * Row counts plus an md5 digest over every column of people and enrolments
+     * (ids, created_at and updated_at included) so any rewritten row is detected.
+     *
+     * @return array{people: int, enrolments: int, runs: int, digest: string}
+     */
+    public static function state(): array
+    {
+        self::guard();
+        $pdo = self::connection();
+
+        $counts = $pdo->prepare(
+            'SELECT (SELECT count(*) FROM people) AS people,'
+            . ' (SELECT count(*) FROM enrolments) AS enrolments,'
+            . ' (SELECT count(*) FROM import_runs) AS runs'
+        );
+        $counts->execute();
+        /** @var array{people: string, enrolments: string, runs: string} $row */
+        $row = $counts->fetch();
+
+        $people = $pdo->prepare(
+            'SELECT coalesce(md5(string_agg('
+            . "'people:'||id||'|'||email||'|'||first_name||'|'||last_name||'|'"
+            . "||name_source_updated_at::text||'|'||created_at::text||'|'||updated_at::text, ',' ORDER BY email)), '')"
+            . ' FROM people'
+        );
+        $people->execute();
+
+        $enrolments = $pdo->prepare(
+            'SELECT coalesce(md5(string_agg('
+            . "'enrolment:'||id||'|'||person_id||'|'||course_code||'|'||role||'|'||status||'|'"
+            . "||starts_at::text||'|'||ends_at::text||'|'||source_updated_at::text||'|'"
+            . "||created_at::text||'|'||updated_at::text, ',' ORDER BY person_id, course_code)), '')"
+            . ' FROM enrolments'
+        );
+        $enrolments->execute();
+
+        return [
+            'people' => (int) $row['people'],
+            'enrolments' => (int) $row['enrolments'],
+            'runs' => (int) $row['runs'],
+            'digest' => (string) $people->fetchColumn() . ':' . (string) $enrolments->fetchColumn(),
+        ];
+    }
+
+    /**
+     * md5 over the domain content only (no ids, created_at or updated_at), ordered
+     * by email and course so two runs can be compared by content.
+     */
+    public static function contentDigest(): string
+    {
+        self::guard();
+        $pdo = self::connection();
+
+        $statement = $pdo->prepare(
+            'SELECT coalesce(md5(string_agg('
+            . "'p:'||p.email||'|'||p.first_name||'|'||p.last_name||'|'||p.name_source_updated_at::text"
+            . "||'|'||e.course_code||'|'||e.role||'|'||e.status||'|'||e.starts_at::text||'|'"
+            . "||e.ends_at::text||'|'||e.source_updated_at::text, ',' ORDER BY p.email, e.course_code)), '')"
+            . ' FROM enrolments e JOIN people p ON p.id = e.person_id'
+        );
+        $statement->execute();
+
+        return (string) $statement->fetchColumn();
+    }
+
+    /**
+     * A NEW PDO session to sync_test, distinct from connection(), so a test can
+     * hold an advisory lock on a separate session.
+     */
+    public static function connect(): \PDO
+    {
+        return self::connection();
+    }
+
+    public static function db(): Db
+    {
+        self::guard();
+
+        return new Db(new Config(array_merge(getenv(), ['DB_NAME' => self::TEST_DB])));
+    }
+
+    public static function dropBoomConstraint(): void
+    {
+        self::connection()->prepare('ALTER TABLE enrolments DROP CONSTRAINT IF EXISTS boom')->execute();
     }
 
     /**

@@ -32,4 +32,18 @@ final class EventLog
         $line = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         fwrite($this->stream, $line . "\n");
     }
+
+    /**
+     * Duration in milliseconds since the given hrtime(true) value and the peak
+     * bytes allocated (the figure the 128M memory_limit is checked against).
+     *
+     * @return array{duration_ms: int, peak_memory_bytes: int}
+     */
+    public static function runMetrics(int $startedHrtimeNs): array
+    {
+        return [
+            'duration_ms' => (int) round((hrtime(true) - $startedHrtimeNs) / 1_000_000),
+            'peak_memory_bytes' => memory_get_peak_usage(true),
+        ];
+    }
 }
