@@ -67,5 +67,6 @@ final class ArgumentParserTest extends TestCase
         self::assertStringContainsString('--dry-run', ArgumentParser::USAGE);
         self::assertStringContainsString('--format', ArgumentParser::USAGE);
         self::assertStringContainsString('75', ArgumentParser::USAGE);
+        self::assertStringNotContainsString('--dry-run (required)', ArgumentParser::USAGE);
     }
 }

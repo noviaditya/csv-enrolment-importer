@@ -7,6 +7,7 @@ namespace EnrolmentSync\Cli;
 use EnrolmentSync\Config\Config;
 use EnrolmentSync\Config\ConfigError;
 use EnrolmentSync\Csv\FileError;
+use EnrolmentSync\Import\ApplyFailed;
 use EnrolmentSync\Import\ImportInProgress;
 use EnrolmentSync\Persistence\DatabaseUnavailable;
 use EnrolmentSync\Persistence\Db;
@@ -73,9 +74,14 @@ final class Application
             return 4;
         }
         if ($e instanceof ImportInProgress) {
-            fwrite(STDERR, "An import is already running (import_in_progress).\n");
+            fwrite(STDERR, "An import is already running (import_in_progress). Nothing was written.\n");
 
             return 75;
+        }
+        if ($e instanceof ApplyFailed) {
+            fwrite(STDERR, $e->getMessage() . ' ' . $e->detail() . "\n");
+
+            return 1;
         }
         if ($e instanceof ConfigError) {
             fwrite(STDERR, $e->getMessage() . "\n");

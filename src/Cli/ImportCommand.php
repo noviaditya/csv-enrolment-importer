@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace EnrolmentSync\Cli;
 
 use EnrolmentSync\Config\Config;
+use EnrolmentSync\Import\ApplyOptions;
 use EnrolmentSync\Import\Classifier;
 use EnrolmentSync\Import\ImportService;
 use EnrolmentSync\Import\PreviewSink;
 use EnrolmentSync\Log\EventLog;
+use EnrolmentSync\Persistence\ApplyRepository;
 use EnrolmentSync\Persistence\Db;
 use EnrolmentSync\Persistence\EnrolmentRepository;
+use EnrolmentSync\Persistence\ImportLock;
+use EnrolmentSync\Persistence\ImportRunRepository;
 use EnrolmentSync\Validate\RowValidator;
 
 final class ImportCommand
@@ -26,23 +30,23 @@ final class ImportCommand
     {
         $options = (new ArgumentParser())->parse($args);
 
-        if (!$options->dryRun) {
-            throw new UsageError('apply is not available yet');
-        }
-
         $log = new EventLog(STDERR);
         $log->event('import.started', [
             'file' => $options->file,
             'format' => $options->format,
-            'dry_run' => true,
+            'dry_run' => $options->dryRun,
         ]);
 
         $started = hrtime(true);
 
         try {
             $service = $this->service();
-            $sink = $this->sink($options->format);
-            $summary = $service->preview($options->file, $sink);
+            if ($options->dryRun) {
+                $sink = $this->sink($options->format);
+                $summary = $service->preview($options->file, $sink);
+            } else {
+                $result = $service->apply($options->file, new ApplyOptions('cli'));
+            }
         } catch (\Throwable $e) {
             $log->event('import.failed', [
                 'exit_code' => 1,
@@ -51,22 +55,37 @@ final class ImportCommand
             throw $e;
         }
 
-        $log->event('import.preview.done', [
-            'total' => $summary->total(),
-            'by_action' => $summary->byAction(),
-            'warnings' => count($summary->warnings()),
-            'duration_ms' => (int) round((hrtime(true) - $started) / 1_000_000),
-        ]);
+        if ($options->dryRun) {
+            $log->event('import.preview.done', [
+                'total' => $summary->total(),
+                'by_action' => $summary->byAction(),
+                'warnings' => count($summary->warnings()),
+            ] + EventLog::runMetrics($started));
+        } else {
+            fwrite(STDOUT, $options->format === 'json'
+                ? ApplyReport::json($result)
+                : ApplyReport::text($result));
+            $log->event('import.apply.done', [
+                'run_id' => $result->runId,
+                'applied' => $result->applied,
+                'drift' => $result->drift,
+            ] + EventLog::runMetrics($started));
+        }
 
         return 0;
     }
 
     private function service(): ImportService
     {
+        $db = new Db($this->config);
+
         return new ImportService(
-            new EnrolmentRepository(new Db($this->config)),
+            new EnrolmentRepository($db),
             new RowValidator(),
             new Classifier(),
+            new ImportLock($db),
+            new ApplyRepository($db),
+            new ImportRunRepository($db),
         );
     }
 

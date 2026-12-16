@@ -35,7 +35,6 @@ final class ExitCodesTest extends TestCase
             'unknown flag' => [['import', '--file', $sample, '--bogus', '--dry-run']],
             'bad format' => [['import', '--file', $sample, '--format=xml', '--dry-run']],
             'missing --file' => [['import', '--dry-run']],
-            'missing --dry-run' => [['import', '--file', $sample, '--format=json']],
         ];
     }
 
@@ -66,6 +65,16 @@ final class ExitCodesTest extends TestCase
         self::assertSame('', $missing['stdout']);
         self::assertSame(3, $directory['code']);
         self::assertSame('', $directory['stdout']);
+    }
+
+    public function testNonDryRunImportOfAMissingFileExitsThreeNotTwo(): void
+    {
+        $result = TestDatabase::runCli(
+            ['import', '--file', '/tmp/does-not-exist.csv', '--format=json'],
+        );
+
+        self::assertSame(3, $result['code']);
+        self::assertSame('', $result['stdout']);
     }
 
     public function testUnreachableDatabaseExitsFourWithoutDriverText(): void

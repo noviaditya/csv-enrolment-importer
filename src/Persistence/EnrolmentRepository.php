@@ -34,6 +34,11 @@ final class EnrolmentRepository
     {
     }
 
+    public function pdo(): \PDO
+    {
+        return $this->db->connection();
+    }
+
     public function beginReadOnly(): void
     {
         $pdo = $this->db->connection();
@@ -73,7 +78,7 @@ final class EnrolmentRepository
 
         try {
             $statement = $this->db->connection()->prepare(self::LOOKUP_SQL);
-            $statement->execute([self::literal($emails), self::literal($courses)]);
+            $statement->execute([PgArray::literal($emails), PgArray::literal($courses)]);
             $rows = $statement->fetchAll();
         } catch (\PDOException $e) {
             throw DatabaseUnavailable::because($e);
@@ -101,24 +106,5 @@ final class EnrolmentRepository
         }
 
         return $stored;
-    }
-
-    /**
-     * Encode a list of strings as a PostgreSQL array literal. Every element is
-     * wrapped in double quotes with backslash and double quote escaped, so hostile
-     * values are always data.
-     *
-     * @param list<string> $values
-     */
-    private static function literal(array $values): string
-    {
-        $encoded = array_map(
-            static fn (string $value): string => '"'
-                . str_replace(['\\', '"'], ['\\\\', '\\"'], $value)
-                . '"',
-            $values,
-        );
-
-        return '{' . implode(',', $encoded) . '}';
     }
 }

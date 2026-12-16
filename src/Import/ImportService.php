@@ -6,15 +6,22 @@ namespace EnrolmentSync\Import;
 
 use EnrolmentSync\Csv\CsvReader;
 use EnrolmentSync\Csv\CsvRow;
+use EnrolmentSync\Csv\FileError;
+use EnrolmentSync\Domain\Action;
 use EnrolmentSync\Domain\ImportSummary;
 use EnrolmentSync\Domain\NormalisedRow;
 use EnrolmentSync\Domain\RowResult;
+use EnrolmentSync\Persistence\ApplyRepository;
+use EnrolmentSync\Persistence\DatabaseUnavailable;
 use EnrolmentSync\Persistence\EnrolmentRepository;
+use EnrolmentSync\Persistence\ImportLock;
+use EnrolmentSync\Persistence\ImportRunRepository;
 use EnrolmentSync\Validate\RowValidator;
 
 /**
- * One classification path shared by preview and (Phase 3) apply (CLS-04).
- * classifyStream is transaction-free; preview wraps it in a read-only one.
+ * One classification path shared by preview and apply (CLS-04).
+ * classifyStream is transaction-free; preview wraps it in a read-only one and
+ * apply wraps it in a locked read-write one.
  */
 final class ImportService
 {
@@ -24,6 +31,9 @@ final class ImportService
         private readonly EnrolmentRepository $repository,
         private readonly RowValidator $validator,
         private readonly Classifier $classifier,
+        private readonly ?ImportLock $lock = null,
+        private readonly ?ApplyRepository $apply = null,
+        private readonly ?ImportRunRepository $runs = null,
     ) {
     }
 
@@ -80,6 +90,90 @@ final class ImportService
     }
 
     /**
+     * Locked, atomic apply: classifies through the same classifyStream, stages
+     * create/update rows in a temp table, upserts people then enrolments in
+     * windows, records the audit row and commits. Skip and conflict rows are
+     * never staged (APP-01, D-11).
+     */
+    public function apply(string $path, ApplyOptions $options): ApplyResult
+    {
+        $started = hrtime(true);
+        $startedAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $fileName = $options->fileName ?? basename($path);
+        $sha256 = hash_file('sha256', $path);
+        if ($sha256 === false) {
+            throw FileError::because(sprintf('File could not be read: %s', $path));
+        }
+
+        $pdo = $this->repository->pdo();
+        $pdo->beginTransaction();
+
+        try {
+            $this->lock()->acquire();
+            $applyRepository = $this->applyRepository();
+            $applyRepository->beginStage();
+
+            $sink = new class ($applyRepository) implements PreviewSink {
+                public function __construct(private readonly ApplyRepository $apply)
+                {
+                }
+
+                public function accept(RowResult $result): void
+                {
+                    if ($result->row === null) {
+                        return;
+                    }
+                    if ($result->action === Action::Create || $result->action === Action::Update) {
+                        $expectsEnrolmentWrite = $result->action === Action::Create
+                            || array_diff_key($result->changes, ['first_name' => 1, 'last_name' => 1]) !== [];
+                        $this->apply->stage($result->line, $result->row, $expectsEnrolmentWrite);
+                    }
+                }
+
+                public function finish(ImportSummary $summary): void
+                {
+                }
+            };
+
+            $summary = $this->classifyStream($path, $sink);
+            $applyRepository->finishStaging();
+            $written = $applyRepository->applyStaged();
+
+            if ($written['enrolments'] < $applyRepository->expectedEnrolmentWrites()) {
+                throw ApplyFailed::becauseIntegrityCheck();
+            }
+
+            $client = $this->clientCounts($summary->byAction());
+            $drift = Drift::between($options->expectedCounts, $client);
+            $runId = $this->runRepository()->recordCompleted(
+                $options->channel,
+                $fileName,
+                $sha256,
+                $startedAt,
+                $client,
+                $drift,
+            );
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            $this->recordFailure($e, $options->channel, $fileName, $sha256, $startedAt);
+
+            throw $this->translateFailure($e);
+        }
+
+        return new ApplyResult(
+            $runId,
+            $client,
+            $drift,
+            (int) round((hrtime(true) - $started) / 1_000_000),
+        );
+    }
+
+    /**
      * @return array{result: ?RowResult, row: ?NormalisedRow}
      */
     private function stage(CsvRow $csvRow, InFileClassifier $inFile): array
@@ -128,5 +222,99 @@ final class ImportService
         }
 
         $buffer = [];
+    }
+
+    /**
+     * @param array<string, int> $byAction
+     * @return array{create: int, update: int, unchanged: int, skipped: int, conflict: int}
+     */
+    private function clientCounts(array $byAction): array
+    {
+        return [
+            'create' => $byAction['create'] ?? 0,
+            'update' => $byAction['update'] ?? 0,
+            'unchanged' => $byAction['unchanged'] ?? 0,
+            'skipped' => $byAction['skip'] ?? 0,
+            'conflict' => $byAction['conflict'] ?? 0,
+        ];
+    }
+
+    private function translateFailure(\Throwable $e): \Throwable
+    {
+        if ($e instanceof ImportInProgress || $e instanceof DatabaseUnavailable) {
+            return $e;
+        }
+        if ($e instanceof FileError) {
+            return $e;
+        }
+        if ($e instanceof \PDOException) {
+            $sqlState = is_string($e->getCode()) ? $e->getCode() : '';
+            if (str_starts_with($sqlState, '08')) {
+                return DatabaseUnavailable::because($e);
+            }
+
+            return ApplyFailed::becauseSqlState($sqlState !== '' ? $sqlState : 'HY000');
+        }
+        if ($e instanceof ApplyFailed) {
+            return $e;
+        }
+
+        return $e;
+    }
+
+    private function recordFailure(
+        \Throwable $e,
+        string $channel,
+        string $fileName,
+        string $sha256,
+        \DateTimeImmutable $startedAt,
+    ): void {
+        if ($e instanceof ImportInProgress || $e instanceof DatabaseUnavailable) {
+            return;
+        }
+
+        $safeError = match (true) {
+            $e instanceof ApplyFailed => $e->getMessage() . ' ' . $e->detail(),
+            $e instanceof FileError => $e->getMessage(),
+            $e instanceof \PDOException => ApplyFailed::MESSAGE . ' ' . $this->translateFailure($e)->getMessage(),
+            default => null,
+        };
+
+        if ($safeError === null) {
+            return;
+        }
+
+        try {
+            $this->runRepository()->recordFailed($channel, $fileName, $sha256, $startedAt, $safeError);
+        } catch (\Throwable) {
+            // The original error is the one reported; the audit insert must not mask it.
+        }
+    }
+
+    private function lock(): ImportLock
+    {
+        if ($this->lock === null) {
+            throw new \LogicException('ImportLock is required for apply');
+        }
+
+        return $this->lock;
+    }
+
+    private function applyRepository(): ApplyRepository
+    {
+        if ($this->apply === null) {
+            throw new \LogicException('ApplyRepository is required for apply');
+        }
+
+        return $this->apply;
+    }
+
+    private function runRepository(): ImportRunRepository
+    {
+        if ($this->runs === null) {
+            throw new \LogicException('ImportRunRepository is required for apply');
+        }
+
+        return $this->runs;
     }
 }

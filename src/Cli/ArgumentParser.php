@@ -11,7 +11,8 @@ final class ArgumentParser
 
         Options:
           --file <csv>          Path to the CSV file to import
-          --dry-run             Classify and report without writing anything
+          --dry-run             Classify and report without writing anything (optional;
+                                without it the file is applied)
           --format=json|text    Output format (default: text)
 
         Exit codes:
@@ -28,7 +29,7 @@ final class ArgumentParser
 
         Commands:
           create-schema   Create or update the database schema
-          import          Classify (and dry-run) a CSV file
+          import          Classify and apply (or dry-run) a CSV file
         TXT;
 
     /**
