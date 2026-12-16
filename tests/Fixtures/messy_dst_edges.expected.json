@@ -1,0 +1,1 @@
+{"rows":[{"line":1,"action":"skip","reason":"bad_date"},{"line":2,"action":"create","reason":"ok"},{"line":3,"action":"skip","reason":"bad_date"},{"line":4,"action":"skip","reason":"bad_date"},{"line":5,"action":"create","reason":"ok"}]}

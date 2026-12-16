@@ -1,0 +1,6 @@
+email,first_name,last_name,course_code,role,starts_at,ends_at,status,source_updated_at
+gap@example.com,Ann,Lee,CS101,student,2026-09-27 02:30,2026-11-11T17:00,active,2026-02-11T08:00
+overlap@example.com,Bob,Lee,CS101,student,2026-04-05 02:30,2026-11-11T17:00,active,2026-02-11T08:00
+feb30@example.com,Cy,Lee,CS101,student,2026-02-30T09:00,2026-11-11T17:00,active,2026-02-11T08:00
+offset@example.com,Dee,Lee,CS101,student,2026-03-11T09:00Z,2026-11-11T17:00,active,2026-02-11T08:00
+winter@example.com,Eve,Lee,CS101,student,2026-06-01T09:00,2026-11-11T17:00,active,2026-02-11T08:00

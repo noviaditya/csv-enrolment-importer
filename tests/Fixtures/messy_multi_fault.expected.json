@@ -1,0 +1,1 @@
+{"rows":[{"line":1,"action":"skip","reason":"invalid_email"},{"line":2,"action":"skip","reason":"missing_field"},{"line":3,"action":"skip","reason":"ends_before_start"},{"line":4,"action":"create","reason":"ok"}]}

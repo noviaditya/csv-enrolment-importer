@@ -1,0 +1,5 @@
+email,first_name,last_name,course_code,role,starts_at,ends_at,status,source_updated_at
+bad,Ann,Lee,CS101,boss,2026-02-30T09:00,2026-11-11T17:00,active,2026-02-11T08:00
+e1@example.com,Ann,,CS101,student,2026-03-11T09:00,2026-11-11T17:00,active,2026-02-11T08:00
+e2@example.com,Ann,Lee,CS101,student,2026-11-11T17:00,2026-03-11T09:00,active,2026-02-11T08:00
+e3@example.com,Ann,Lee,CS101,student,2026-03-11T09:00,2026-03-11T09:00,active,2026-02-11T08:00

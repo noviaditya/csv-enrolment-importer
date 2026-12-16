@@ -1,0 +1,8 @@
+email,first_name,last_name,course_code,role,starts_at,ends_at,status,source_updated_at
+a@example.com,Ann,Lee,CS101,student,2026-03-11T09:00,2026-11-11T17:00,active,2026-02-11T08:00
+a@example.com,Ann,Lee,CS101,student,2026-03-11T09:00,2026-11-11T17:00,active,2026-03-01T08:00
+a@example.com,Ann,Lee,CS101,student,2026-03-11T09:00,2026-11-11T17:00,active,2026-01-01T08:00
+b@example.com,Bob,Lee,CS101,student,2026-03-11T09:00,2026-11-11T17:00,active,2026-02-11T08:00
+B@EXAMPLE.com,Bob,Lee,CS101,teacher,2026-03-11T09:00,2026-11-11T17:00,active,2026-02-11T08:00
+c@example.com,Cy,Lee,CS101,student,2026-03-11T09:00,2026-11-11T17:00,active,2026-02-11T08:00
+c@example.com,Cy,Lee,CS101,boss,2026-03-11T09:00,2026-11-11T17:00,active,2026-02-11T08:00
