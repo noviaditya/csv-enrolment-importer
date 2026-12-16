@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<ruleset name="enrolment-sync">
+    <description>PSR-12 for application code and tests.</description>
+    <rule ref="PSR12"/>
+    <file>src</file>
+    <file>public</file>
+    <file>tests</file>
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+</ruleset>

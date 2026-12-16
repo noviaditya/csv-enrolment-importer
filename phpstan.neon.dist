@@ -1,0 +1,9 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - public
+        - tests
+        - bin/sync
+        - bin/mcp
+    tmpDir: .phpstan.cache
