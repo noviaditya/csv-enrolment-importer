@@ -20,7 +20,6 @@ final class LargeFileTest extends TestCase
     private const TIME_LIMIT_MS = 60000;
 
     private static string $csv = '';
-    private static ?string $stdoutFile = null;
     /** @var array<string, int> */
     private static array $previewByAction = [];
     private static string $digestAfterApply = '';
@@ -59,9 +58,6 @@ final class LargeFileTest extends TestCase
     {
         if (self::$csv !== '' && is_file(self::$csv)) {
             unlink(self::$csv);
-        }
-        if (self::$stdoutFile !== null && is_file(self::$stdoutFile)) {
-            unlink(self::$stdoutFile);
         }
         if (getenv('RUN_PERF') === '1') {
             TestDatabase::reset();
@@ -102,6 +98,11 @@ final class LargeFileTest extends TestCase
         return ['code' => $code, 'stderr' => $stderr, 'stdoutPath' => $stdoutPath, 'wallMs' => $wallMs];
     }
 
+    private static function intOf(mixed $value): int
+    {
+        return is_int($value) ? $value : (is_numeric($value) ? (int) $value : 0);
+    }
+
     /**
      * Parse the final named event's JSON payload out of stderr.
      *
@@ -109,12 +110,14 @@ final class LargeFileTest extends TestCase
      */
     private static function event(string $stderr, string $name): array
     {
+        /** @var array<string, mixed> $result */
         $result = [];
         foreach (explode("\n", $stderr) as $line) {
             $decoded = json_decode($line, true);
             if (!is_array($decoded)) {
                 continue;
             }
+            /** @var array<string, mixed> $decoded */
             if (($decoded['event'] ?? null) === $name) {
                 $result = $decoded;
             }
@@ -130,7 +133,8 @@ final class LargeFileTest extends TestCase
 
         self::assertSame(0, $run['code'], 'PERF-01 preview must exit 0');
         self::assertArrayHasKey('peak_memory_bytes', $event, 'PERF-01 preview must report peak_memory_bytes');
-        self::assertLessThan(self::PEAK_LIMIT, (int) $event['peak_memory_bytes'], 'PERF-01 peak under 80 MB');
+        $peak = self::intOf($event['peak_memory_bytes'] ?? null);
+        self::assertLessThan(self::PEAK_LIMIT, $peak, 'PERF-01 peak under 80 MB');
         self::assertLessThan(self::TIME_LIMIT_MS, $run['wallMs'], 'PERF-02 preview under 60 s');
         self::assertSame(0, TestDatabase::state()['enrolments'], 'PERF-01 preview writes nothing');
 
@@ -146,7 +150,8 @@ final class LargeFileTest extends TestCase
         $event = self::event($run['stderr'], 'import.apply.done');
 
         self::assertSame(0, $run['code'], 'PERF-01 apply must exit 0');
-        self::assertLessThan(self::PEAK_LIMIT, (int) $event['peak_memory_bytes'], 'PERF-01 apply peak under 80 MB');
+        $peak = self::intOf($event['peak_memory_bytes'] ?? null);
+        self::assertLessThan(self::PEAK_LIMIT, $peak, 'PERF-01 peak under 80 MB');
         self::assertLessThan(self::TIME_LIMIT_MS, $run['wallMs'], 'PERF-02 apply under 60 s');
 
         $report = json_decode((string) file_get_contents($run['stdoutPath']), true);
