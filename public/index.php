@@ -16,8 +16,10 @@ try {
     $router = new Router();
     $router->add('GET', '/api/health', new HealthController($db));
 
-    $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-    $router->dispatch($_SERVER['REQUEST_METHOD'], is_string($path) ? $path : '/')->send();
+    $uri = $_SERVER['REQUEST_URI'] ?? '/';
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $path = is_string($uri) ? parse_url($uri, PHP_URL_PATH) : null;
+    $router->dispatch(is_string($method) ? $method : 'GET', is_string($path) ? $path : '/')->send();
 } catch (\Throwable $e) {
     error_log($e::class);
     Response::json(500, ['code' => 'internal_error'])->send();

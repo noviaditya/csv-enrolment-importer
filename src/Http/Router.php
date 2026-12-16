@@ -17,7 +17,7 @@ final class Router
     {
         $regex = preg_replace_callback(
             '/\{([A-Za-z_][A-Za-z0-9_]*)\}|[^{]+|\{/',
-            static fn (array $m): string => isset($m[1]) && $m[1] !== ''
+            static fn (array $m): string => isset($m[1])
                 ? '(?P<' . $m[1] . '>[^/]+)'
                 : preg_quote($m[0], '#'),
             $pattern,
@@ -45,7 +45,12 @@ final class Router
             }
             $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
 
-            return ($route['handler'])($params);
+            $response = ($route['handler'])($params);
+            if (!$response instanceof Response) {
+                throw new \UnexpectedValueException('Route handler must return a Response.');
+            }
+
+            return $response;
         }
 
         if ($allowed !== []) {

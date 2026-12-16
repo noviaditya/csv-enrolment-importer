@@ -29,7 +29,10 @@ final class Application
         $command = $argv[1] ?? null;
 
         if ($command !== 'create-schema') {
-            fwrite(STDERR, "Usage: php bin/sync <command>\n\nCommands:\n  create-schema   Create or update the database schema\n");
+            fwrite(
+                STDERR,
+                "Usage: php bin/sync <command>\n\nCommands:\n  create-schema   Create or update the database schema\n",
+            );
 
             return 2;
         }
