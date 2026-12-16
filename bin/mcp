@@ -3,8 +3,63 @@
 
 declare(strict_types=1);
 
+ini_set('display_errors', 'stderr');
+error_reporting(E_ALL);
+
+use EnrolmentSync\Config\Config;
+use EnrolmentSync\Config\ConfigError;
+use EnrolmentSync\Import\Classifier;
+use EnrolmentSync\Import\ImportService;
+use EnrolmentSync\Import\PreviewService;
+use EnrolmentSync\Mcp\Server;
+use EnrolmentSync\Mcp\Tools;
+use EnrolmentSync\Persistence\ApplyRepository;
+use EnrolmentSync\Persistence\Db;
+use EnrolmentSync\Persistence\EnrolmentRepository;
+use EnrolmentSync\Persistence\ImportLock;
+use EnrolmentSync\Persistence\ImportRunRepository;
+use EnrolmentSync\Persistence\PreviewStore;
+use EnrolmentSync\Persistence\PreviewTokenStore;
+use EnrolmentSync\Upload\UploadStorage;
+use EnrolmentSync\Validate\RowValidator;
+
 require __DIR__ . '/../vendor/autoload.php';
 
-// stdout is reserved for MCP protocol messages; the server body arrives in Phase 6.
-fwrite(STDERR, "MCP server is not available yet.\n");
-exit(1);
+try {
+    $config = Config::fromEnvironment();
+    // Refuses to start when the secret is missing or empty (no PHP default).
+    $secret = $config->mcpTokenSecret();
+
+    // Two connections: A for ImportService (read-only during preview), B (separate)
+    // for the preview stores so their writes never clash with A's transaction.
+    $dbA = new Db($config);
+    $dbB = new Db($config);
+
+    $import = new ImportService(
+        new EnrolmentRepository($dbA),
+        new RowValidator(),
+        new Classifier(),
+        new ImportLock($dbA),
+        new ApplyRepository($dbA),
+        new ImportRunRepository($dbA),
+    );
+    $store = new PreviewStore($dbB);
+    $storage = new UploadStorage($config->uploadDir());
+    $previews = new PreviewService($storage, $store, $import, $config);
+
+    $tools = new Tools(
+        $previews,
+        $store,
+        new PreviewTokenStore($dbB),
+        $import,
+        $storage,
+        $secret,
+        static fn (): int => time(),
+        STDERR,
+    );
+
+    (new Server(STDIN, STDOUT, STDERR, $tools))->run();
+} catch (ConfigError $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+}

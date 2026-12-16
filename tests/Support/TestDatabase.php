@@ -61,7 +61,8 @@ final class TestDatabase
     {
         self::ensure();
         self::connection()->exec(
-            'TRUNCATE enrolments, people, import_runs RESTART IDENTITY CASCADE'
+            'TRUNCATE enrolments, people, import_runs, import_previews, preview_rows'
+            . ' RESTART IDENTITY CASCADE'
         );
     }
 

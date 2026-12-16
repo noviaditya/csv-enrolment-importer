@@ -217,6 +217,47 @@ final class PreviewStore
     }
 
     /**
+     * First $limit rows needing attention (skip and conflict), ordered by line,
+     * for the MCP preview_import result. Returns the rows plus whether more exist.
+     *
+     * @return array{rows: list<array{line: int, action: string, reason: string,
+     *   problems: list<array<string, mixed>>, email: ?string, course_code: ?string}>, truncated: bool}
+     */
+    public function problemRows(string $previewId, int $limit): array
+    {
+        $statement = $this->db->connection()->prepare(
+            'SELECT line, action, reason, problems, email, course_code FROM preview_rows'
+            . " WHERE preview_id = ?::uuid AND action IN ('skip', 'conflict')"
+            . ' ORDER BY line ASC LIMIT ?::int'
+        );
+        $statement->execute([$previewId, $limit + 1]);
+        $rows = $statement->fetchAll();
+
+        $truncated = count($rows) > $limit;
+        if ($truncated) {
+            $rows = array_slice($rows, 0, $limit);
+        }
+
+        $result = [];
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $row */
+            $problems = is_string($row['problems']) ? json_decode($row['problems'], true) : [];
+            /** @var list<array<string, mixed>> $problemsList */
+            $problemsList = is_array($problems) ? array_values($problems) : [];
+            $result[] = [
+                'line' => self::toInt($row['line']),
+                'action' => is_string($row['action']) ? $row['action'] : '',
+                'reason' => is_string($row['reason']) ? $row['reason'] : '',
+                'problems' => $problemsList,
+                'email' => is_string($row['email']) ? $row['email'] : null,
+                'course_code' => is_string($row['course_code']) ? $row['course_code'] : null,
+            ];
+        }
+
+        return ['rows' => $result, 'truncated' => $truncated];
+    }
+
+    /**
      * @return array{rows: list<array<string, mixed>>, total: int}
      */
     public function pageRows(string $previewId, RowsQuery $q): array
