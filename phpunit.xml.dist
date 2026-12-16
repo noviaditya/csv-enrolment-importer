@@ -6,6 +6,10 @@
          colors="true"
          failOnWarning="true"
          failOnRisky="true">
+    <php>
+        <env name="DB_NAME" value="sync_test" force="true"/>
+    </php>
+
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>
