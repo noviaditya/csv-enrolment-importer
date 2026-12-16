@@ -64,6 +64,32 @@ services:
       interval: 5s
       retries: 30
       start_period: 90s
+    networks:
+      default:
+        # Chromium upgrades the bare hostname `web` to HTTPS (HSTS), so the E2E
+        # runner reaches the dev server through this alias instead.
+        aliases:
+          - web.local
+
+  # Opt-in Playwright E2E runner. Never started by a plain `docker compose up`;
+  # run with `docker compose --profile e2e run --rm e2e`. The image tag version
+  # must equal the exact @playwright/test version in web/package.json.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    profiles: ["e2e"]
+    working_dir: /app/web
+    init: true
+    ipc: host
+    volumes:
+      - ./:/app
+      - webmodules:/app/web/node_modules
+    environment:
+      E2E_BASE_URL: http://web.local:5173
+      E2E_UPLOAD_DIR: ${UPLOAD_DIR:-/app/var/uploads}
+    depends_on:
+      web:
+        condition: service_healthy
+    command: ["npx", "playwright", "test"]
 
 volumes:
   dbdata:
