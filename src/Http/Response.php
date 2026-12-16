@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace EnrolmentSync\Http;
 
-final readonly class Response
+final readonly class Response implements SendableResponse
 {
     /**
      * @param array<string, string> $headers

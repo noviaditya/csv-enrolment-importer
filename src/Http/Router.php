@@ -30,7 +30,7 @@ final class Router
         ];
     }
 
-    public function dispatch(string $method, string $path): Response
+    public function dispatch(string $method, string $path): SendableResponse
     {
         $method = strtoupper($method);
         $allowed = [];
@@ -46,21 +46,23 @@ final class Router
             $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
 
             $response = ($route['handler'])($params);
-            if (!$response instanceof Response) {
-                throw new \UnexpectedValueException('Route handler must return a Response.');
+            if (!$response instanceof SendableResponse) {
+                throw new \UnexpectedValueException('Route handler must return a SendableResponse.');
             }
 
             return $response;
         }
 
         if ($allowed !== []) {
-            return Response::json(
+            return ProblemDetails::response(
                 405,
-                ['code' => 'method_not_allowed'],
+                'method_not_allowed',
+                'Method not allowed',
+                'This method is not allowed for the requested resource.',
                 ['Allow' => implode(', ', array_unique($allowed))],
             );
         }
 
-        return Response::json(404, ['code' => 'not_found']);
+        return ProblemDetails::response(404, 'not_found', 'Not found', 'No route matches this path.');
     }
 }
