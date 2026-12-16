@@ -1,0 +1,6 @@
+email,first_name,last_name,course_code,role,starts_at,ends_at,status,source_updated_at
+valid@example.com,Val,Id,CS101,student,2026-01-10T09:00:00,2026-06-10T17:00:00,active,2026-01-01T08:00:00
+=cmd,+,@START,-NAME,student,2026-01-10T09:00:00,2026-06-10T17:00:00,active,2026-01-01T08:00:00
+valid@example.com,Val,Id,CS101,student,2026-01-10T09:00:00,2026-06-10T17:00:00,active,2026-01-01T08:00:00
+conflict@example.com,Con,Flict,CS101,student,2026-01-10T09:00:00,2026-06-10T17:00:00,active,2026-01-01T08:00:00
+conflict@example.com,Con,Flict,CS101,teacher,2026-01-10T09:00:00,2026-06-10T17:00:00,active,2026-01-01T08:00:00
