@@ -1,0 +1,11 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use EnrolmentSync\Cli\Application;
+use EnrolmentSync\Config\Config;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+exit((new Application(Config::fromEnvironment(), dirname(__DIR__)))->run($argv));
